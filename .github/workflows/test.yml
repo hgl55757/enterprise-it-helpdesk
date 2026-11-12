@@ -73,14 +73,22 @@ jobs:
           uv pip install "django~=${{ matrix.django-version }}" djangorestframework
           cd ${GITHUB_WORKSPACE} && uv run --no-sync coverage run quicktest.py
 
-      - name: Convert coverage to LCOV
+      - name: Generate coverage reports
         if: matrix.python-version == '3.11' && matrix.django-version == '5.2'
         run: |
-          uv run coverage lcov
+          # 复用测试环境，避免重新同步依赖而改变已选定的 Django 版本。
+          uv run --no-sync coverage report
+          uv run --no-sync coverage lcov
+          uv run --no-sync coverage html -d coverage_html
 
-      - name: Upload coverage to Coveralls
+      - name: Save coverage reports as GitHub artifact
         if: matrix.python-version == '3.11' && matrix.django-version == '5.2'
-        uses: coverallsapp/github-action@v2
+        uses: actions/upload-artifact@v7
         with:
-          file: coverage.lcov
-          format: lcov
+          name: coverage-python3.11-django5.2
+          path: |
+            coverage.lcov
+            coverage_html/
+          # 只保存报告，不上传数据库或本地环境文件。
+          if-no-files-found: error
+          retention-days: 7
