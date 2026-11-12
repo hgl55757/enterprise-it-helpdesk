@@ -92,9 +92,7 @@ def process_email(quiet: bool = False, debug_to_stdout: bool = False):
             logger.handlers = []
             logger.propagate = False
         if quiet:
-            logger.propagate = (
-                False  # 不向根日志记录器传播，避免输出到控制台。
-            )
+            logger.propagate = False  # 不向根日志记录器传播，避免输出到控制台。
         # 仅在队列配置了日志文件时写入专用文件。
         if (
             q.logging_type in logging_types

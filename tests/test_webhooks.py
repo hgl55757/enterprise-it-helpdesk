@@ -74,9 +74,7 @@ class WebhookServer(http.server.HTTPServer):
 
     def start(self):
         self.thread = threading.Thread(target=self.serve_forever)
-        self.thread.daemon = (
-            True  # 设为守护线程，主线程结束时一并退出。
-        )
+        self.thread.daemon = True  # 设为守护线程，主线程结束时一并退出。
         self.thread.start()
 
     def stop(self):
