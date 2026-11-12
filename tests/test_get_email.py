@@ -588,8 +588,8 @@ class GetEmailCommonTests(TestCase):
         # 场景二：所有队列都找不到 ID，在原队列创建新工单。
         mock_get_ticket_id.side_effect = [
             None,  # 在 self.queue_public、queue_other1 和 queue_other2 中均未找到。
-            None,  
-            None,  
+            None,
+            None,
         ]
 
         with patch("helpdesk.models.Queue.objects") as mock_queue_objects:

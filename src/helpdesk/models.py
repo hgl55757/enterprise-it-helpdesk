@@ -63,9 +63,7 @@ def get_markdown(text):
 
     # 查找 Markdown 可点击链接，移除不允许的协议
     pattern = re.compile(r"(\[[\s\S]*?\])\(([\w]*?):([\s\S]*?)\)", flags=re.MULTILINE)
-    rerun_scheme_check = (
-        True  # 标记本轮替换后是否需要再次检查
-    )
+    rerun_scheme_check = True  # 标记本轮替换后是否需要再次检查
     while rerun_scheme_check:
         has_illegal_scheme = False
         for m in re.finditer(pattern, text):

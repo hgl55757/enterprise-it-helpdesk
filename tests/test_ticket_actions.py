@@ -290,7 +290,6 @@ class TicketActionsTestCase(TestCase):
             new_status=Ticket.CLOSED_STATUS,
         )
 
-
     def test_can_access_ticket(self):
         """
         验证非工作人员但被分配工单的用户仍视为处理人。
