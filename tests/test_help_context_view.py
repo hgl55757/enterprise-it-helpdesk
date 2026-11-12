@@ -18,7 +18,7 @@ class HelpContextTests(TestCase):
         self.assertEqual(match.func.view_class, TemplateView)
 
     def test_template_is_accessible(self):
-        # Act
+        # 执行操作。
         r = self.client.get(self.url)
 
         self.assertEqual(r.status_code, HTTPStatus.OK)

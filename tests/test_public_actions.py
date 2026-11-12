@@ -7,15 +7,12 @@ from helpdesk.models import Queue, Ticket
 
 class PublicActionsTestCase(TestCase):
     """
-    Tests for public actions:
-    - View a ticket
-    - Add a followup
-    - Close resolved case
+    公开端操作测试：查看工单、添加处理记录、关闭已解决工单。
     """
 
     def setUp(self):
         """
-        Create a queue & ticket we can use for later tests.
+        为后续测试创建队列和工单。
         """
         self.queue = Queue.objects.create(
             title="Queue 1",
@@ -34,7 +31,7 @@ class PublicActionsTestCase(TestCase):
         self.client = Client()
 
     def test_public_view_ticket(self):
-        # Without key, we get 403
+        # 不提供密钥时返回 403。
         response = self.client.get(
             "{}?ticket={}&email={}".format(
                 reverse("helpdesk:public_view"),
@@ -44,7 +41,7 @@ class PublicActionsTestCase(TestCase):
         )
         self.assertEqual(response.status_code, 403)
         self.assertTemplateNotUsed(response, "helpdesk/public_view_form.html")
-        # With a key it works
+        # 提供密钥时可访问。
         response = self.client.get(
             "{}?ticket={}&email={}&key={}".format(
                 reverse("helpdesk:public_view"),

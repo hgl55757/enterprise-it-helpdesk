@@ -1,9 +1,9 @@
-# Read the Docs configuration file for Sphinx projects
-# See https://docs.readthedocs.io/en/stable/config-file/v2.html for details
+# Sphinx 项目的 Read the Docs 配置。
+# 配置说明：https://docs.readthedocs.io/en/stable/config-file/v2.html
 
 version: 2
 
-# Set the OS, Python version and other tools you might need
+# 设置操作系统、Python 版本及所需工具。
 build:
   os: ubuntu-24.04
   tools:
@@ -22,9 +22,9 @@ sphinx:
 
 formats: all
 
-# Optional but recommended, declare the Python requirements required
-# to build your documentation
-# See https://docs.readthedocs.io/en/stable/guides/reproducible-builds.html
+# 建议声明构建文档所需的 Python 依赖，
+# 该步骤可选，但有助于稳定构建。
+# 可复现构建：https://docs.readthedocs.io/en/stable/guides/reproducible-builds.html
 # python:
 #    install:
 #    - requirements: docs/requirements.txt

@@ -8,7 +8,9 @@ User = get_user_model()
 
 
 class FollowUpDirectionTests(TestCase):
-    """The ``direction`` property behind the follow-up color coding."""
+    """
+    测试处理记录颜色标记所依赖的 direction 属性。
+    """
 
     def setUp(self):
         self.staff_user = User.objects.create_user(
@@ -34,7 +36,7 @@ class FollowUpDirectionTests(TestCase):
         self.assertEqual(followup.direction, FollowUp.DIRECTION_INTERNAL)
 
     def test_private_followup_stays_internal_even_when_received_by_email(self):
-        # Visibility wins over authorship: a private note never went out.
+        # 可见性优先于作者身份：私有备注不向外部发送。
         followup = self._followup(public=False, message_id="<abc@example.com>")
 
         self.assertEqual(followup.direction, FollowUp.DIRECTION_INTERNAL)
@@ -55,15 +57,16 @@ class FollowUpDirectionTests(TestCase):
         self.assertEqual(followup.direction, FollowUp.DIRECTION_INBOUND)
 
     def test_public_followup_generated_by_helpdesk_is_outbound(self):
-        # No author and no message ID means the helpdesk itself raised it, e.g.
-        # an escalation. It is visible to the submitter, so it reads as outbound.
+        # 既无作者也无消息 ID 的记录由系统产生，例如自动提升优先级；若提交人可见，则显示为出站。
         followup = self._followup(public=True)
 
         self.assertEqual(followup.direction, FollowUp.DIRECTION_OUTBOUND)
 
 
 class FollowUpDirectionRenderingTests(TestCase):
-    """The staff ticket view marks up each follow-up with its direction."""
+    """
+    工作人员工单页面应按流向标记每条处理记录。
+    """
 
     def setUp(self):
         self.staff_user = User.objects.create_user(

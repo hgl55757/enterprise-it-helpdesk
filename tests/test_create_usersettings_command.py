@@ -9,8 +9,7 @@ class CreateUserSettingsCommandTests(TestCase):
     def test_creates_settings_for_user_without_settings(self):
         user = get_user_model().objects.create_user(username="test_user")
 
-        # New users receive settings automatically through a post_save signal.
-        # Remove them to simulate an existing user with missing settings.
+        # 新用户通过 post_save 信号自动获得设置；先移除设置以模拟已有用户缺少设置的情况。
         UserSettings.objects.filter(user=user).delete()
 
         self.assertEqual(UserSettings.objects.filter(user=user).count(), 0)
@@ -49,7 +48,7 @@ class CreateUserSettingsCommandTests(TestCase):
         User = get_user_model()
         users = [User.objects.create_user(username=f"user_{i}") for i in range(3)]
 
-        # Simulate missing settings for two users.
+        # 模拟两个用户缺少设置。
         UserSettings.objects.filter(user__in=users[:2]).delete()
 
         call_command("create_usersettings")
@@ -72,7 +71,7 @@ class CreateUserSettingsCommandTests(TestCase):
     def test_command_is_idempotent(self):
         user = get_user_model().objects.create_user(username="repeat_user")
 
-        # Simulate missing settings.
+        # 模拟缺少设置。
         UserSettings.objects.filter(user=user).delete()
 
         call_command("create_usersettings")
@@ -80,7 +79,7 @@ class CreateUserSettingsCommandTests(TestCase):
         first_settings = UserSettings.objects.get(user=user)
         first_settings_id = first_settings.pk
 
-        # Running the command again should not recreate existing settings.
+        # 重复运行命令不应重新创建已有设置。
         call_command("create_usersettings")
 
         second_settings = UserSettings.objects.get(user=user)

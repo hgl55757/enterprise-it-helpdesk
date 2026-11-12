@@ -11,12 +11,7 @@ User = get_user_model()
 
 class BacklinkCreationTests(TestCase):
     """
-    These tests cover the base requirements for the backlink feature
-
-    We are not worrying about cross Queue permissions here
-
-    Github issue with request:
-    https://github.com/django-helpdesk/django-helpdesk/issues/1424
+    反向链接功能的基本要求测试，此处不检查跨队列权限。需求：https://github.com/django-helpdesk/django-helpdesk/issues/1424
     """
 
     def setUp(self):
@@ -56,7 +51,7 @@ class BacklinkCreationTests(TestCase):
 
     def test_no_self_reference_backlink(self):
         """
-        If user references ticket A in ticket A do not make a backlink
+        工单引用自身时，不创建反向链接。
         """
         f = self._followup(self.ticket_a, f"Updating #{self.ticket_a.id}")
         create_ticket_backlinks(self.ticket_a, f, user=self.staff_user)
@@ -72,7 +67,7 @@ class BacklinkCreationTests(TestCase):
 
     def test_duplicate_reference_creates_one_backlink(self):
         """
-        Ticket a mentions Ticket b two times in the same followup
+        在同一处理记录中两次引用另一工单。
         """
         f = self._followup(
             self.ticket_a,
@@ -84,7 +79,7 @@ class BacklinkCreationTests(TestCase):
 
     def test_reference_in_multiple_followups_creates_one_backlink(self):
         """
-        Ticket A mentions Ticket B in three separate followups
+        在三条不同处理记录中引用同一工单。
         """
         for comment in (
             f"See #{self.ticket_b.id}",
@@ -120,8 +115,7 @@ class BacklinkCreationTests(TestCase):
 
     def test_disabled_setting_creates_no_backlinks(self):
         """
-        Someone sets HELPDESK_ENABLE_BACKLINKS to false then do not
-        make backlinks
+        HELPDESK_ENABLE_BACKLINKS=False 时，不创建反向链接。
         """
         original = helpdesk_settings.HELPDESK_ENABLE_BACKLINKS
         helpdesk_settings.HELPDESK_ENABLE_BACKLINKS = False
@@ -137,18 +131,12 @@ class BacklinkCreationTests(TestCase):
 
 class BacklinkPermissionTests(TestCase):
     """
-    These tests cover the cross queue backlink feature/capability
-
-    Github issue with request (really read @Benbb96's comment):
-    https://github.com/django-helpdesk/django-helpdesk/issues/1424
+    跨队列反向链接功能测试。需求及 Benbb96 的相关说明：https://github.com/django-helpdesk/django-helpdesk/issues/1424
     """
 
     def test_no_backlink_without_queue_access(self):
         """
-        Don't let a user that can see ticket B but not ticket A write to
-        followups in ticket A by referencing ticket B
-
-        (tickets are in different queues)
+        跨队列时，不得让可查看工单 B、却无权查看 A 的用户，通过引用 B 向 A 写入处理记录。
         """
         original = helpdesk_settings.HELPDESK_ENABLE_PER_QUEUE_STAFF_PERMISSION
         helpdesk_settings.HELPDESK_ENABLE_PER_QUEUE_STAFF_PERMISSION = True
@@ -193,7 +181,7 @@ class BacklinkPermissionTests(TestCase):
 
     def test_email_backlink_created_for_staff_sender(self):
         """
-        When an email sender matches a staff user, backlinks should be created
+        邮件发送者匹配工作人员账号时，应创建反向链接。
         """
         queue = Queue.objects.create(title="Email Queue", slug="email")
         ticket_a = Ticket.objects.create(
@@ -228,7 +216,7 @@ class BacklinkPermissionTests(TestCase):
 
     def test_email_backlink_not_created_for_unknown_sender(self):
         """
-        When an email sender does not match any user, no backlinks are created
+        邮件发送者不匹配任何账号时，不创建反向链接。
         """
         queue = Queue.objects.create(title="Public Queue", slug="pub")
         ticket_a = Ticket.objects.create(

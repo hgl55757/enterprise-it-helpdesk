@@ -1,7 +1,7 @@
-/* Bootstrap overrides */
+/* 覆盖 Bootstrap 默认样式。 */
 @import "helpdesk-customize.css";
 
-/* Bootstrap 5 underlines links by default; restore Bootstrap 4 behaviour */
+/* Bootstrap 5 默认给链接添加下划线，此处恢复 Bootstrap 4 的表现。 */
 a:not(.btn) {
   text-decoration: none;
 }
@@ -68,16 +68,14 @@ pre {
   border: 1pt solid var(--bs-border-color);
 }
 
-/* Ticket titles wrap onto several lines rather than being cut off with an
-   ellipsis, so the whole title is readable without hovering over it. */
+/* 工单标题允许换行，不使用省略号截断，避免必须悬停才能阅读全文。 */
 table .tickettitle {
   max-width: 30rem;
   white-space: normal;
   overflow-wrap: break-word;
 }
 
-/* On the ticket list the title column is the one worth reading, so give it a
-   floor to grow into instead of letting the narrower columns squeeze it. */
+/* 为工单列表标题列设置最小宽度，避免被较窄的其他列过度挤压。 */
 #ticketTable .tickettitle {
   min-width: 18rem;
 }
@@ -86,7 +84,7 @@ table .tickettitle {
   cursor: grab;
 }
 
-/* hide google translate top bar */
+/* 隐藏 Google 翻译顶部工具栏。 */
 .goog-te-banner-frame {
   display: none !important;
 }
@@ -95,19 +93,19 @@ table .tickettitle {
   display: none !important;
 }
 
-/* hide google translate tooltips (generated for every translated item) */
+/* 隐藏 Google 翻译为每个翻译项生成的提示框。 */
 .goog-tooltip {
   display: none !important;
 }
 
-/* header */
+/* 页眉样式。 */
 #dropdown li.headerlink {
   width: auto;
   float: left;
   text-align: center;
 }
 
-/* query list */
+/* 查询列表。 */
 #dropdown li.headerlink ul {
   display: none;
   text-align: left;
@@ -116,7 +114,7 @@ table .tickettitle {
   z-index: 2;
 }
 
-/* query entries */
+/* 查询条目。 */
 #dropdown li.headerlink:hover ul {
   display: block;
   width: auto;

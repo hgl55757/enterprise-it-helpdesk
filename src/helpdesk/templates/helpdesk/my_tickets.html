@@ -50,6 +50,7 @@
         paging: true,
         searching: true,
         ordering: true,
+        language: {% include "helpdesk/includes/datatables_language.html" %},
         columns: [{
           data: 'title',
           render: function(data, type, row) {
@@ -88,7 +89,7 @@
         table.clear().rows.add(tickets).draw();
       }
 
-      // Re-fetch when checkbox changes
+      // 复选框改变时重新获取数据。
       $('#hideClosed').change(renderTickets);
 
       fetchTickets();

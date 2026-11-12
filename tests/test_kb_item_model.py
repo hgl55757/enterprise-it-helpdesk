@@ -9,7 +9,7 @@ User = get_user_model()
 
 class KBItemModelTests(TestCase):
     """
-    Test suite for the KBItem Model.
+    知识库文章模型测试。
     """
 
     @classmethod
@@ -26,8 +26,7 @@ class KBItemModelTests(TestCase):
             question="How to reset a password?",
             answer="Go to settings then click reset password.",
         )
-        # Create two unassigned tickets for our kbitem
-        # one open other closed
+        # 为文章创建两张未分配工单，一张待处理，一张已关闭。
         cls.queue = Queue.objects.create(title="Accounts", slug="accounts")
         cls.open_ticket = Ticket.objects.create(
             title="Account locked",
@@ -62,11 +61,11 @@ class KBItemModelTests(TestCase):
         self.assertEqual(actual, expected)
 
     def test_score_for_zero_votes_is_correctly_calculated(self):
-        # by default we have zero votes
+        # 默认没有投票。
         self.assertEqual(self.kbitem.score, "Unrated")
 
     def test_score_for_low_recommendations(self):
-        # Arrange
+        # 准备测试数据。
         recs, votes = 2, 25
 
         self.kbitem.recommendations = recs
@@ -77,7 +76,7 @@ class KBItemModelTests(TestCase):
         self.assertEqual(self.kbitem.score, 0.8)
 
     def test_score_for_high_recommendations(self):
-        # Arrange
+        # 准备测试数据。
         recs, votes = 20, 25
 
         self.kbitem.recommendations = recs

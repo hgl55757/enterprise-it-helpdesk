@@ -1,10 +1,5 @@
 """
-Forms are rendered by helpdesk's own Bootstrap 5 templates rather than by
-django-bootstrap4-form, which emitted Bootstrap 3 markup into a Bootstrap 5 UI.
-
-These tests assert the markup the stylesheet we ship actually understands, and
-assert the absence of the classes that used to be emitted, so a regression to
-the old rendering fails here rather than being noticed by a user.
+表单由项目自己的 Bootstrap 5 模板渲染，替代生成 Bootstrap 3 标记的旧依赖。测试断言当前样式表支持的类存在、旧类不存在，以及时发现渲染回归。
 """
 
 from django import forms
@@ -17,7 +12,7 @@ from helpdesk.templatetags.bootstrap5_form import apply_classes
 
 from .helpers import get_staff_user
 
-# Classes emitted by the old dependency. None of them exists in Bootstrap 5.
+# 旧依赖生成的类在 Bootstrap 5 中都不存在。
 LEGACY_CLASSES = ["form-group", "control-label", "has-error"]
 
 
@@ -32,8 +27,7 @@ class SampleForm(forms.Form):
     preset = forms.CharField(
         label="Preset", widget=forms.TextInput(attrs={"class": "form-control custom"})
     )
-    # Declares the class of the wrong family, as the custom fields built in
-    # forms.py used to: `form-control` stretches a checkbox out of square.
+    # 模拟 forms.py 旧自定义字段使用错误类型类的情况；form-control 会将复选框拉宽。
     mislabelled = forms.BooleanField(
         label="Mislabelled",
         required=False,
@@ -72,8 +66,9 @@ class WidgetClassTestCase(TestCase):
         self.assertEqual(classes.count("form-control"), 1, classes)
 
     def test_family_classes_are_exclusive(self):
-        """A widget carrying the wrong family class must not keep it: the two
-        set `width` differently and the checkbox ends up rectangular."""
+        """
+        控件不得保留错误的类型样式类；其宽度规则冲突会使复选框变成长方形。
+        """
         form = SampleForm()
         apply_classes(form)
         classes = form.fields["mislabelled"].widget.attrs["class"].split()
@@ -116,8 +111,9 @@ class RenderedMarkupTestCase(TestCase):
         self.assertNotIn("Secret", html)
 
     def test_errors_are_visible_without_relying_on_a_sibling(self):
-        """`invalid-feedback` alone is only revealed by an adjacent
-        `.is-invalid`, which does not hold for the choice groups."""
+        """
+        invalid-feedback 通常依赖相邻的 is-invalid 控件才显示，但选项组不满足这一结构。
+        """
         form = SampleForm(data={"text": "", "choice": "a", "radio": "x", "preset": "p"})
         self.assertFalse(form.is_valid())
         html = render(form)
@@ -135,7 +131,9 @@ class RenderedMarkupTestCase(TestCase):
 
 
 class RealPagesTestCase(TestCase):
-    """The three pages that used the old filter must still render."""
+    """
+    曾使用旧过滤器的三个页面仍须正常渲染。
+    """
 
     def setUp(self):
         self.queue = Queue.objects.create(

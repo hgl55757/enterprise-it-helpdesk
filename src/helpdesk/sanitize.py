@@ -1,26 +1,7 @@
 """
-Sanitization for the one place where django-helpdesk deliberately turns
-third-party markup back into rendered HTML: the preview of an inbound email's
-HTML body.
-
-The body is attacker controlled. Anyone able to email a queue, or to use the
-public ticket form, chooses its content, and the person who ends up rendering it
-is a staff member with access to every ticket in their queues. So the preview
-never relies on sanitization alone. Three independent layers have to fail before
-that becomes an XSS:
-
-  1. nh3 removes scripts, event handler attributes and dangerous URL schemes.
-  2. `Content-Security-Policy: default-src 'none'` stops the document from
-     loading or executing anything at all.
-  3. The CSP `sandbox` directive gives the document an opaque origin with
-     scripting disabled, so even a sanitizer bypass cannot reach the helpdesk
-     origin, the session cookie, or any helpdesk URL.
-
-Sanitizing happens here, at render time, rather than when the attachment is
-stored. That matters: the stored file keeps the sender's original bytes, which is
-what you want when debugging what a customer actually sent, and upgrading nh3
-retroactively protects every attachment ever stored instead of leaving already
-cleaned files on disk to be trusted forever.
+清理入站邮件 HTML 预览中的第三方标记。内容由外部提交者控制，最终由有工单权限的工作人员打开，因此不能只依赖清理器。
+三层独立防护：1. nh3 移除脚本、事件属性和危险 URL 协议；2. CSP default-src 'none' 禁止加载和执行资源；3. CSP sandbox 为文档分配不透明来源并禁用脚本，避免绕过清理后访问服务台来源、Cookie 或链接。
+在渲染时清理而非入库时清理，既保留客户原始字节供排查，又使升级 nh3 后历史附件也获得新防护。
 """
 
 from helpdesk import settings as helpdesk_settings
@@ -32,13 +13,8 @@ except ImportError:  # pragma: no cover - nh3 is a declared dependency
 
 
 def _allowed_attributes():
-    """nh3's defaults, plus `style` on every tag.
-
-    HTML email leans almost entirely on inline styles for layout, and dropping
-    them turns a formatted message into an unreadable wall of text, which is the
-    thing this preview exists to avoid. Inline CSS is safe enough here because
-    the CSP forbids the document from loading any external resource, so a
-    `url()` cannot be used to phone home, and scripting is off entirely.
+    """
+    在 nh3 默认规则基础上，允许各标签的 style 属性。HTML 邮件依赖内联样式排版，移除后可读性很差。此处 CSP 阻止外部资源与脚本，限制 CSS url() 外联风险。
     """
     attributes = {tag: set(attrs) for tag, attrs in nh3.ALLOWED_ATTRIBUTES.items()}
     attributes.setdefault("*", set()).add("style")
@@ -50,10 +26,8 @@ def sanitizer_available() -> bool:
 
 
 def sanitize_email_html(html: str) -> str:
-    """Strip everything executable out of an inbound email's HTML body.
-
-    Raises RuntimeError rather than returning the input untouched if nh3 is
-    missing: failing closed is the only acceptable behaviour here.
+    """
+    移除入站邮件 HTML 中可执行内容。缺少 nh3 时抛出 RuntimeError，而不是返回未清理输入；防护失效时必须拒绝预览。
     """
     if nh3 is None:  # pragma: no cover - nh3 is a declared dependency
         raise RuntimeError(
@@ -63,14 +37,13 @@ def sanitize_email_html(html: str) -> str:
 
 
 def sanitize_markdown_html(html: str) -> str:
-    """Enforce ALLOWED_URL_SCHEMES on every link and image of rendered markdown.
-
-    Fails closed, like sanitize_email_html(), if nh3 is missing.
+    """
+    对 Markdown 渲染结果中的所有链接和图片实施 ALLOWED_URL_SCHEMES 限制。缺少 nh3 时，与 sanitize_email_html() 一样拒绝继续处理。
     """
     if nh3 is None:  # pragma: no cover - nh3 is a declared dependency
         raise RuntimeError("nh3 is required to render markdown and is not installed.")
     attributes = {tag: set(attrs) for tag, attrs in nh3.ALLOWED_ATTRIBUTES.items()}
-    # Emitted by markdown and dropped by nh3's defaults.
+    # Markdown 会生成此标签，但 nh3 默认会移除它。
     attributes.setdefault("a", set()).add("title")
     attributes.setdefault("img", set()).add("title")
     attributes.setdefault("code", set()).add("class")
@@ -78,22 +51,14 @@ def sanitize_markdown_html(html: str) -> str:
         html,
         attributes=attributes,
         url_schemes=set(helpdesk_settings.ALLOWED_URL_SCHEMES),
-        # Markdown never emits target="_blank", so rel is not needed.
+        # Markdown 不生成 target="_blank"，因此无需 rel 属性。
         link_rel=None,
     )
 
 
 def preview_csp() -> str:
-    """The Content-Security-Policy sent with a rendered preview.
-
-    `sandbox` with no allow-tokens is what actually makes this safe: the
-    document gets an opaque origin and scripting is disabled by the browser,
-    independently of whether the sanitizer missed something.
-
-    Remote images are blocked by default, which also means tracking pixels in a
-    customer's email do not fire when a staff member previews it. Operators who
-    would rather have full fidelity can set
-    HELPDESK_HTML_PREVIEW_ALLOW_REMOTE_IMAGES to True.
+    """
+    返回预览响应的 Content-Security-Policy。无允许项的 sandbox 使文档成为不透明来源并禁用脚本，不依赖清理器是否遗漏。默认阻止远程图片，因此预览不会触发邮件追踪像素；需要完整图片效果时可设置 HELPDESK_HTML_PREVIEW_ALLOW_REMOTE_IMAGES=True。
     """
     img_src = (
         "https: http:"

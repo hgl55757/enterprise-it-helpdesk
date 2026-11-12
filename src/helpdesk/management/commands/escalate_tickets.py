@@ -1,10 +1,8 @@
 """
-django-helpdesk - A Django powered ticket tracker for small enterprise.
+django-helpdesk：基于 Django 的企业工单系统。
+scripts/escalate_tickets.py：根据工单存在时间提升优先级，适合由 cron 等工具定期运行。
 
 (c) Copyright 2008 Jutda. All Rights Reserved. See LICENSE for details.
-
-scripts/escalate_tickets.py - Easy way to escalate tickets based on their age,
-                              designed to be run from Cron or similar.
 """
 
 from datetime import timedelta
@@ -47,7 +45,7 @@ class Command(BaseCommand):
         notify_only = options["notify_only"]
 
         queue_slugs = options["queues"]
-        # Only include queues with escalation configured
+        # 仅包含已配置优先级提升规则的队列。
         queues = Queue.objects.filter(escalate_days__isnull=False).exclude(
             escalate_days=0
         )

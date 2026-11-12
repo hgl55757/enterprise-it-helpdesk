@@ -2,7 +2,7 @@
 
 <div class="card border-0 mb-3">
   <div class="card-body pt-0">
-    {# Heading & description #}
+    {# 标题和描述。 #}
     <div class="d-flex">
       <h2>{{ ticket.title }} <span class="badge bg-body-tertiary text-secondary-emphasis border">#{{ ticket.id }}</span> </h2>
       <div class="dropdown ms-auto">
@@ -44,7 +44,7 @@
         </ul>
       </div>
     </div>
-    {# Resolution #}
+    {# 解决方案。 #}
     {{ ticket.get_markdown|num_to_link }}
     {% if ticket.resolution %}
       <div class="alert alert-success" role="alert">
@@ -59,7 +59,7 @@
         </p>
       </div>
     {% endif %}
-    {# Ticket description #}
+    {# 工单描述。 #}
     <div class="row row-cols-1 row-cols-sm-2 row-cols-md-3 row-cols-lg-4 g-3">
       <div class="col">
         <small class="text-uppercase text-body-secondary">{% translate "Due Date" %}</small>
@@ -86,10 +86,10 @@
         <form method="post" action="{% url 'helpdesk:update' ticket.id %}">
           {% csrf_token %}
           <input type="hidden" name="ticket_id" value="{{ ticket.id }}" />
-          {# Keep current queue and priority hidden so they're unchanged #}
+          {# 隐藏当前队列和优先级值，使其保持不变。 #}
           <input type="hidden" name="queue" value="{{ ticket.queue.id }}" />
           <input type="hidden" name="priority" value="{{ ticket.priority }}" />
-          {# Summary / Title hidden to avoid validation error #}
+          {# 隐藏摘要或标题字段，避免校验错误。 #}
           <input type="hidden" name="title" value="{{ ticket.title }}" />
           <div class="d-flex align-items-center gap-2">
             <div class="input-group input-group-sm">

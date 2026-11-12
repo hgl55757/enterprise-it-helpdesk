@@ -1,14 +1,7 @@
 """
-django-helpdesk - A Django powered ticket tracker for small enterprise.
+在工单评论中提供类似 Wiki 的工单链接。例如 #3180 自动链接到 3180 号工单，并按状态添加样式，已关闭工单可显示删除线。
 
 (c) Copyright 2008 Jutda. All Rights Reserved. See LICENSE for details.
-
-templatetags/ticket_to_link.py - Used in ticket comments to allow wiki-style
-                                 linking to other tickets. Including text such
-                                 as '#3180' in a comment automatically links
-                                 that text to ticket number 3180, with styling
-                                 to show the status of that ticket (eg a closed
-                                 ticket would have a strikethrough).
 """
 
 from django import template

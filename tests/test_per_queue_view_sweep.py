@@ -1,26 +1,6 @@
 """
-Every staff route that resolves an object from a caller-supplied id must deny a
-foreign queue.
-
-Four advisories in five weeks came from the same shape: authorization is opt-in
-per view, `ticket_perm_check()` is called by most of them and forgotten by one,
-and nothing makes forgetting it fail. Each report found the next view that had
-been missed.
-
-So rather than another list of hand-written cases, this walks the URL conf and
-requires every route to be classified: either it is exercised here against a
-foreign queue, or it is named in NO_TICKET_DATA with a reason. A route in
-neither fails, so a new route cannot be added without deciding its boundary.
-
-An earlier version keyed on routes taking a `ticket_id`, which is why the RSS
-feeds escaped it: they address tickets by assignee, by queue slug, or by nothing
-at all. Classifying every route is what makes the guarantee match its claim.
-
-The assertion is deliberately about content rather than status code. Denial is
-expressed as 403 by some views, 404 by others and a redirect with a message by
-`view_ticket`, and pinning a number per route would make this brittle without
-making it stricter. What must never happen is foreign-queue content reaching the
-response body.
+遍历所有接收客户端标识的工作人员路由，验证拒绝外部队列。过去按视图选择性调用 ticket_perm_check()，连续安全报告都源于遗漏，因此这里要求 URL 配置中的每条路由都分类：接受外部队列测试，或在 NO_TICKET_DATA 中注明豁免原因，否则失败。
+早期只查 ticket_id 参数，遗漏按处理人、队列 slug 或无参数获取工单的 RSS，因此必须分类全部路由。断言响应内容不含外部数据，而非固定状态码，以兼容 403、404 和带提示重定向等拒绝方式。
 """
 
 import json
@@ -44,14 +24,10 @@ from helpdesk.models import (
 from helpdesk.query import query_to_base64
 from helpdesk.user import HelpdeskUser
 
-# Appears in the foreign ticket and in every object hanging off it. If any
-# response body contains it, something served across the boundary.
+# 外部工单及其关联对象都含此标记；任何响应包含它都表示越过了权限边界。
 MARKER = "SWEEPMARKER_FOREIGN_QUEUE_CONTENT"
 
-# Routes that cannot serve ticket data, with the reason each one is exempt.
-# Every route in the URL conf must be either exercised by this sweep or listed
-# here; one in neither fails test_every_route_is_classified, so a new route
-# cannot be added without someone deciding which it is.
+# 列出不返回工单数据的路由及豁免原因。URL 配置中每条路由必须在测试或此表中出现，否则 test_every_route_is_classified 失败。
 NO_TICKET_DATA = {
     "savequery": "stores a search definition, returns no ticket",
     "delete_query": "acts on a SavedSearch owned by the caller",
@@ -99,9 +75,7 @@ class ForeignQueueSweepTestCase(TestCase):
         )
         User = get_user_model()
 
-        # Neither queue accepts public submissions, so this measures the queue
-        # permission boundary and not the separate widening that
-        # allow_public_submission causes in get_queues().
+        # 两队列都不接受公开提交，以单独验证队列授权边界，不混入 get_queues() 的公开队列扩展行为。
         self.mine = Queue.objects.create(title="Mine", slug="mine")
         self.theirs = Queue.objects.create(title="Theirs", slug="theirs")
 
@@ -114,8 +88,7 @@ class ForeignQueueSweepTestCase(TestCase):
             Permission.objects.get(codename=self.mine.permission_name[9:])
         )
 
-        # Owns the foreign ticket, so the feeds keyed on an assignee rather than
-        # on a ticket id have something to serve across the boundary.
+        # 让受害者持有外部工单，使按处理人而非工单 ID 获取的 RSS 也能测试跨界泄露。
         self.victim = User.objects.create(
             username="victim", is_staff=True, email="v@example.com"
         )
@@ -127,8 +100,7 @@ class ForeignQueueSweepTestCase(TestCase):
             description=MARKER,
             assigned_to=self.victim,
         )
-        # Unassigned, so the unassigned-tickets feed has something to serve too.
-        # The ticket above is assigned to the victim and would never appear in it.
+        # 再添加未分配工单，供未分配 RSS 测试；上方已分配工单不会出现在该订阅中。
         self.foreign_unassigned = Ticket.objects.create(
             title=MARKER, queue=self.theirs, description=MARKER
         )
@@ -155,12 +127,8 @@ class ForeignQueueSweepTestCase(TestCase):
         self.client.login(username="restricted", password="pass")
 
     def foreign_kwargs(self, names):
-        """Values naming objects that all belong to the foreign queue.
-
-        A route whose parameters are not listed here fails rather than being
-        skipped: an unrecognised parameter means a new route shape that nobody
-        has decided the boundary for, which is exactly what this is here to
-        catch.
+        """
+        返回指向外部队列对象的参数。遇到未识别参数时让测试失败，而非跳过，以暴露尚未决定权限边界的新路由形态。
         """
         known = {
             "ticket_id": self.foreign.id,
@@ -180,10 +148,8 @@ class ForeignQueueSweepTestCase(TestCase):
         return {name: known[name] for name in names}
 
     def all_routes(self):
-        """Every helpdesk route, read from the URL conf as (name, params).
-
-        Reads helpdesk.urls directly rather than the resolver's reverse_dict,
-        which does not expose namespaced routes from the root resolver.
+        """
+        直接读取 helpdesk.urls，返回每条路由的名称和参数；不使用根解析器 reverse_dict，因为它不暴露命名空间下的路由。
         """
         from helpdesk import urls as helpdesk_urls
 
@@ -192,12 +158,14 @@ class ForeignQueueSweepTestCase(TestCase):
             name = getattr(entry, "name", None)
             pattern = getattr(entry, "pattern", None)
             if not name or pattern is None:
-                continue  # an include(), not a route
+                continue  # 这是 include()，不是具体路由。
             found.append((name, tuple(pattern.regex.groupindex)))
         return sorted(set(found))
 
     def ticket_routes(self):
-        """The subset taking a ticket_id, for the two id-pairing sweeps."""
+        """
+        提取带 ticket_id 的路由子集，供两种 ID 配对遍历测试使用。
+        """
         return [
             (f"helpdesk:{name}", params)
             for name, params in self.all_routes()
@@ -205,11 +173,8 @@ class ForeignQueueSweepTestCase(TestCase):
         ]
 
     def other_routes(self):
-        """Routes that serve ticket data without taking a ticket_id.
-
-        This is the family the earlier version of this sweep missed: they
-        address tickets by assignee, by queue slug, by an encoded query, or by
-        nothing at all, so keying on `ticket_id` never reached them.
+        """
+        不接收 ticket_id 但返回工单数据的路由，包括按处理人、队列 slug、编码查询或无参数访问；早期测试遗漏了这一类。
         """
         return [
             (name, params)
@@ -218,8 +183,9 @@ class ForeignQueueSweepTestCase(TestCase):
         ]
 
     def other_kwargs(self, name, params):
-        """Parameters for a non-ticket_id route, chosen so that an unscoped view
-        would serve the foreign ticket."""
+        """
+        为无 ticket_id 的路由构造参数，使未限制权限的视图会返回外部工单。
+        """
         known = {
             "user_name": self.victim.username,
             "queue_slug": self.theirs.slug,
@@ -238,12 +204,8 @@ class ForeignQueueSweepTestCase(TestCase):
         return {p: known[p] for p in params}
 
     def test_every_route_is_classified(self):
-        """The guarantee this file actually makes.
-
-        A route is either exercised against a foreign queue below or named in
-        NO_TICKET_DATA. One in neither means nobody decided whether it can serve
-        a ticket, which is how the RSS feeds went unnoticed through three
-        advisories: the sweep keyed on `ticket_id` and they take none.
+        """
+        本文件保证每条路由都受测试或列入 NO_TICKET_DATA；两者皆不属于时失败，防止新增入口未决定权限边界。RSS 曾因没有 ticket_id 参数而被遗漏。
         """
         exercised = {
             name for name, _ in self.all_routes() if name not in NO_TICKET_DATA
@@ -257,8 +219,9 @@ class ForeignQueueSweepTestCase(TestCase):
                 )
 
     def test_no_route_without_a_ticket_id_serves_foreign_content(self):
-        """Dashboards, listings, reports and feeds reach tickets without an id
-        in the URL, so no id has to be manipulated to test them."""
+        """
+        仪表盘、列表、报表和 RSS 可在 URL 不带工单 ID 时读取工单，测试无需篡改 ID。
+        """
         routes = self.other_routes()
         self.assertGreater(len(routes), 10, routes)
         for name, params in routes:
@@ -274,8 +237,9 @@ class ForeignQueueSweepTestCase(TestCase):
                 )
 
     def test_the_sweep_actually_found_the_routes(self):
-        """Guards against the walk silently matching nothing, which would make
-        every assertion below vacuous."""
+        """
+        防止遍历没有匹配任何路由却静默通过，使后续断言失去意义。
+        """
         names = [name for name, _ in self.ticket_routes()]
         self.assertGreater(len(names), 8, names)
         for expected in ("helpdesk:view", "helpdesk:edit", "helpdesk:update"):
@@ -294,8 +258,9 @@ class ForeignQueueSweepTestCase(TestCase):
                 )
 
     def test_no_route_mutates_a_foreign_ticket(self):
-        """A POST with no useful payload should be rejected on authorization,
-        before validation has anything to say about the body."""
+        """
+        即使 POST 没有有效载荷，也应先因权限被拒绝，而不是先进入正文校验。
+        """
         before = {
             "title": self.foreign.title,
             "queue": self.foreign.queue_id,
@@ -319,14 +284,8 @@ class ForeignQueueSweepTestCase(TestCase):
                 )
 
     def test_no_route_accepts_a_foreign_child_under_a_permitted_ticket(self):
-        """The mismatched-key shape, which the sweep above cannot see.
-
-        Pairing a foreign parent with foreign children only proves that a
-        missing check is caught. A route that authorizes the ticket in the URL
-        and then resolves a follow-up, attachment or checklist id independently
-        needs the opposite pairing: a ticket the caller may reach, and a child
-        belonging to someone else's queue. That is CWE-639, and it is how the
-        second half of GHSA-jh3j-fh4x-98pj worked.
+        """
+        验证错配主键：可访问的父工单搭配外部队列的处理记录、附件或检查清单。只测试外部父子组合无法发现“校验父工单后独立读取子对象”的漏洞。这属于 CWE-639，也是 GHSA-jh3j-fh4x-98pj 的部分问题。
         """
         mine = {"ticket_id": self.my_ticket.id}
         for name, params in self.ticket_routes():
@@ -354,7 +313,9 @@ class ForeignQueueSweepTestCase(TestCase):
                 )
 
     def test_permitted_queue_still_works(self):
-        """The sweep must not be passing because everything is broken."""
+        """
+        测试不得仅因为所有路由都坏了而通过。
+        """
         response = self.client.get(
             reverse("helpdesk:view", kwargs={"ticket_id": self.my_ticket.id})
         )
@@ -365,9 +326,9 @@ class ForeignQueueSweepTestCase(TestCase):
         self.assertEqual(response.status_code, 200)
 
     def test_kanban_update_checks_the_authorization_helper(self):
-        """kanban_update_ticket filtered on get_queues(), which also returns
-        queues accepting public submissions, so a status could be written on a
-        ticket the user cannot open."""
+        """
+        kanban_update_ticket 曾用 get_queues()，其中包含公开提交队列，导致能修改自己无权打开的工单状态。
+        """
         public_queue = Queue.objects.create(
             title="Public", slug="pub", allow_public_submission=True
         )
@@ -382,9 +343,9 @@ class ForeignQueueSweepTestCase(TestCase):
         self.assertNotEqual(ticket.status, Ticket.CLOSED_STATUS)
 
     def test_forged_relation_is_rejected_with_a_response(self):
-        """Scoping the follow-up form's ticket queryset turns a foreign id into
-        a validation error, and the view has to answer that with the form and
-        its errors rather than falling off the end and returning None."""
+        """
+        限制处理记录表单的工单查询集后，外部 ID 会变成校验错误；视图应返回含错误的表单，而不是执行到末尾返回 None。
+        """
         my_followup = FollowUp.objects.create(
             ticket=self.my_ticket, title="Mine", comment="Mine"
         )
@@ -410,9 +371,9 @@ class ForeignQueueSweepTestCase(TestCase):
         self.assertEqual(my_followup.ticket_id, self.my_ticket.id)
 
     def test_the_query_class_applies_the_boundary_itself(self):
-        """A HELPDESK_QUERY_CLASS that overrides get() must not be able to drop
-        the queue boundary, so __run__() applies it rather than trusting the
-        queryset it is handed."""
+        """
+        自定义 HELPDESK_QUERY_CLASS 覆盖 get() 时不能丢失队列边界，因此 __run__() 也实施限制，不盲目信任传入查询集。
+        """
         from helpdesk.query import __Query__
         from helpdesk.user import HelpdeskUser
 
@@ -426,13 +387,8 @@ class ForeignQueueSweepTestCase(TestCase):
 
 
 class AccessibleTicketsParityTestCase(TestCase):
-    """The queryset and the predicate must agree, ticket by ticket.
-
-    accessible_tickets() exists so that one rule decides what a user may reach.
-    That only holds while it returns exactly what can_access_ticket() answers
-    for the same ticket, and the two are written differently enough that they
-    can drift: one reads has_perm() per queue, the other compares a stored
-    permission name against the user's permission set.
+    """
+    逐张工单验证查询集 accessible_tickets() 与 can_access_ticket() 判断完全一致。两者实现方式不同，分别依赖权限集合和 has_perm，可能发生规则漂移。
     """
 
     def build(self):
@@ -453,8 +409,7 @@ class AccessibleTicketsParityTestCase(TestCase):
         permission = Permission.objects.get(codename=granted.permission_name[9:])
         for label, user in users.items():
             if label == "grouped":
-                # Holds the queue permission through a group rather than
-                # directly, which get_user_permissions() would not report.
+                # 通过用户组授予队列权限，验证 get_user_permissions() 无法覆盖的组授权路径。
                 group = Group.objects.create(name="agents")
                 group.permissions.add(permission)
                 user.groups.add(group)
@@ -485,7 +440,7 @@ class AccessibleTicketsParityTestCase(TestCase):
         for per_queue in (True, False):
             settings.HELPDESK_ENABLE_PER_QUEUE_STAFF_PERMISSION = per_queue
             for label, known in users.items():
-                # Re-read so the permission cache from a previous pass is gone.
+                # 重新读取用户，清除上一轮权限缓存。
                 huser = HelpdeskUser(User.objects.get(username=known.username))
                 reachable = set(huser.accessible_tickets().values_list("id", flat=True))
                 for ticket in tickets:

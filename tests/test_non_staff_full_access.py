@@ -1,9 +1,5 @@
-"""HELPDESK_ALLOW_NON_STAFF_TICKET_UPDATE grants full access only to the users
-it designates.
-
-The setting is either a boolean, meaning "any authenticated user", or a
-callable deciding for each user. Anonymous visitors are never designated, and
-a callable is asked rather than taken as a yes.
+"""
+HELPDESK_ALLOW_NON_STAFF_TICKET_UPDATE 仅向配置指定的用户授予完整访问。布尔值表示是否允许所有已认证用户，可调用对象则逐用户判断；匿名用户始终不符合，不能仅因配置是函数就视为允许。
 """
 
 from unittest import mock

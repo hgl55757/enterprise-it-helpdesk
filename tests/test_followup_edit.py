@@ -15,7 +15,9 @@ from .helpers import get_user
 
 
 class FollowUpEditTests(TestCase):
-    """Editing a follow-up must not cost the ticket its history."""
+    """
+    编辑处理记录不得丢失工单历史。
+    """
 
     def setUp(self):
         self.user = get_user(username="editor", is_staff=True)
@@ -66,7 +68,7 @@ class FollowUpEditTests(TestCase):
 
         self.assertEqual(FollowUp.objects.count(), 1)
         followup = FollowUp.objects.get()
-        # A new row would break every permalink to this follow-up.
+        # 新建替代记录会破坏指向原处理记录的固定链接。
         self.assertEqual(followup.id, followup_id)
         self.assertEqual(followup.date, date)
         self.assertEqual(followup.user, self.user)

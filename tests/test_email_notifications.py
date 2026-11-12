@@ -23,7 +23,7 @@ class TicketEmailNotificationTests(TestCase):
         super().tearDownClass()
 
     def setUp(self):
-        # Need at least 2 public queues so that the queue_choices list contains a blank 1st entry
+        # 至少需要两个公开队列，使 queue_choices 首项为空。
         self.queue_public_1 = Queue.objects.create(
             title="Public Queue 1",
             slug="public_queue_1",
@@ -74,11 +74,11 @@ class TicketEmailNotificationTests(TestCase):
         form.full_clean()
         self.existing_ticket: Ticket = form.save(user=self.creator_user)
         self.outbox = mail.outbox  # @UndefinedVariable
-        self.outbox.clear()  # Make sure the outbox is cleared for each test
+        self.outbox.clear()  # 每个测试前清空发件箱。
 
     def test_create_ticket_assigned(self):
         """
-        Ensure the appropriate roles are notified by email when new tickets are created
+        确保创建工单时向适当角色发送邮件通知。
         """
         form = TicketForm(
             queue_choices=self.queue_choices,
@@ -110,8 +110,7 @@ class TicketEmailNotificationTests(TestCase):
 
     def test_create_ticket_not_assigned(self):
         """
-        No explicit assignment of the ticket - system should assign ticket creator
-        Use an actual user for submitter
+        未显式指定处理人，系统应分配给工单创建者；使用真实账号作为提交人。
         """
         form = TicketForm(
             queue_choices=self.queue_choices,
@@ -138,10 +137,9 @@ class TicketEmailNotificationTests(TestCase):
 
     def test_update_ticket_default_behaviour(self):
         """
-        Ticket is initially unassigned so should not get assigned email until assigned.
-        Change various data points checking where submitter should get emailed.
+        工单初始未分配，分配前不发送分配通知；修改不同字段，检查何时应通知提交人。
         """
-        # Ensure the attribute is correct since it is not reset on each test
+        # 此属性不会在每个测试时重置，因此确认其值正确。
         helpdesk_settings.HELPDESK_NOTIFY_SUBMITTER_FOR_ALL_TICKET_CHANGES = False
         update_ticket(
             self.update_user,
@@ -161,8 +159,8 @@ class TicketEmailNotificationTests(TestCase):
             "Submitter email not found in email notifications sent.",
         )
 
-        # Assign a user but no other change so submitter should be emailed.
-        self.outbox.clear()  # Remove the prior emails
+        # 仅分配处理人，不修改其他字段，提交人应收到邮件。
+        self.outbox.clear()  # 清除之前的邮件。
         update_ticket(
             self.update_user,
             self.existing_ticket,
@@ -181,8 +179,8 @@ class TicketEmailNotificationTests(TestCase):
             "Ticket assigned user email not found in email notifications sent.",
         )
 
-        # Update the ticket status to REOPENED so submitter should not be emailed.
-        self.outbox.clear()  # Remove the prior emails
+        # 将状态改为重新打开，提交人不应收到邮件。
+        self.outbox.clear()  # 清除之前的邮件。
         update_ticket(
             self.update_user,
             self.existing_ticket,
@@ -201,8 +199,8 @@ class TicketEmailNotificationTests(TestCase):
             "Ticket assigned user email not found in email notifications sent.",
         )
 
-        # Update the ticket status to CLOSED so submitter should be emailed.
-        self.outbox.clear()  # Remove the prior emails
+        # 将状态改为已关闭，提交人应收到邮件。
+        self.outbox.clear()  # 清除之前的邮件。
         update_ticket(
             self.update_user,
             self.existing_ticket,
@@ -260,10 +258,9 @@ class TicketEmailNotificationTests(TestCase):
 
     def test_update_ticket_always_notify_submitter(self):
         """
-        Ticket is initially unassigned so should not get assigned email until assigned.
-        Check submitter should always get emailed.
+        工单初始未分配，分配前不发送分配通知；验证提交人始终收到通知。
         """
-        # Ensure the attribute is correct since it is not reset on each test
+        # 此属性不会在每个测试时重置，因此确认其值正确。
         helpdesk_settings.HELPDESK_NOTIFY_SUBMITTER_FOR_ALL_TICKET_CHANGES = True
         update_ticket(
             self.update_user,
@@ -283,8 +280,8 @@ class TicketEmailNotificationTests(TestCase):
             "Submitter email not found in email notifications sent.",
         )
 
-        # Assign a user but no other change so submitter should not be emailed.
-        self.outbox.clear()  # Remove the prior emails
+        # 仅分配处理人，不修改其他字段，提交人不应收到邮件。
+        self.outbox.clear()  # 清除之前的邮件。
         update_ticket(
             self.update_user,
             self.existing_ticket,
@@ -307,8 +304,8 @@ class TicketEmailNotificationTests(TestCase):
             "Ticket assigned user email not found in email notifications sent.",
         )
 
-        # Update the ticket status to REOPENED - submitter should be emailed.
-        self.outbox.clear()  # Remove the prior emails
+        # 将状态改为重新打开，提交人应收到邮件。
+        self.outbox.clear()  # 清除之前的邮件。
         update_ticket(
             self.update_user,
             self.existing_ticket,
@@ -331,8 +328,8 @@ class TicketEmailNotificationTests(TestCase):
             "Ticket assigned user email not found in email notifications sent.",
         )
 
-        # Update the ticket status to CLOSED - submitter should be emailed.
-        self.outbox.clear()  # Remove the prior emails
+        # 将状态改为已关闭，提交人应收到邮件。
+        self.outbox.clear()  # 清除之前的邮件。
         update_ticket(
             self.update_user,
             self.existing_ticket,
@@ -357,11 +354,9 @@ class TicketEmailNotificationTests(TestCase):
 
     def test_ticket_notifiy_cc(self):
         """
-        Add CC user(s) to the queue for new tickets and updates.
-
-        NOTE: Oddly the CC user for updates is also sent an email on create
+        为队列添加新建和更新通知的抄送用户。注意：更新抄送用户在创建时也会收到邮件。
         """
-        # Ensure the attribute is correct since it is not reset on each test
+        # 此属性不会在每个测试时重置，因此确认其值正确。
         helpdesk_settings.HELPDESK_NOTIFY_SUBMITTER_FOR_ALL_TICKET_CHANGES = False
         queue_id = self.queue_public_2.id
         queue = Queue.objects.get(id=queue_id)
@@ -405,8 +400,8 @@ class TicketEmailNotificationTests(TestCase):
             "Submitter email not found in email notifications sent.",
         )
 
-        # Update the ticket status to CLOSED.
-        self.outbox.clear()  # Remove the prior emails
+        # 将工单状态改为已关闭。
+        self.outbox.clear()  # 清除之前的邮件。
         update_ticket(
             self.update_user,
             ticket,
@@ -438,8 +433,10 @@ class TicketEmailNotificationTests(TestCase):
         )
 
     def test_private_followup_default_behavior_no_submitter_emails(self):
-        """Test that private follow-ups normally don't send submitter emails (existing behavior)."""
-        # Ensure our new setting is disabled (default behavior) and HELPDESK_NOTIFY_SUBMITTER_FOR_ALL_TICKET_CHANGES is False
+        """
+        验证现有行为：私有处理记录通常不向提交人发送邮件。
+        """
+        # 确保新配置关闭，且 HELPDESK_NOTIFY_SUBMITTER_FOR_ALL_TICKET_CHANGES 为 False，验证默认行为。
         original_setting = getattr(
             helpdesk_settings, "HELPDESK_PRIVATE_FOLLOWUP_MEANS_NO_EMAILS", False
         )
@@ -450,24 +447,23 @@ class TicketEmailNotificationTests(TestCase):
         helpdesk_settings.HELPDESK_NOTIFY_SUBMITTER_FOR_ALL_TICKET_CHANGES = False
 
         try:
-            self.outbox.clear()  # Clear any existing emails
+            self.outbox.clear()  # 清空已有邮件。
             update_ticket(
                 user=self.update_user,
                 ticket=self.existing_ticket,
                 comment="This is a private comment",
-                public=False,  # Private followup
+                public=False,  # 添加私有处理记录。
             )
 
             email_cnt = len(self.outbox)
-            # Private follow-ups don't send submitter emails by default (only to assigned users if they have email notifications enabled)
-            # Since our test ticket is unassigned, no emails should be sent
+            # 默认私有处理记录不通知提交人；若处理人开启邮件通知则可能通知处理人。本测试工单未分配，因此不应发任何邮件。
             self.assertEqual(
                 email_cnt,
                 0,
                 f"Expected 0 email notifications for private followup (existing behavior). {email_cnt} were sent.",
             )
         finally:
-            # Restore original settings
+            # 恢复原配置。
             helpdesk_settings.HELPDESK_PRIVATE_FOLLOWUP_MEANS_NO_EMAILS = (
                 original_setting
             )
@@ -476,20 +472,22 @@ class TicketEmailNotificationTests(TestCase):
             )
 
     def test_private_followup_no_emails_setting_enabled(self):
-        """Test that private follow-ups don't send emails when HELPDESK_PRIVATE_FOLLOWUP_MEANS_NO_EMAILS is True."""
-        # Enable the setting
+        """
+        开启 HELPDESK_PRIVATE_FOLLOWUP_MEANS_NO_EMAILS 时，私有处理记录不发邮件。
+        """
+        # 启用配置。
         original_setting = getattr(
             helpdesk_settings, "HELPDESK_PRIVATE_FOLLOWUP_MEANS_NO_EMAILS", False
         )
         helpdesk_settings.HELPDESK_PRIVATE_FOLLOWUP_MEANS_NO_EMAILS = True
 
         try:
-            self.outbox.clear()  # Clear any existing emails
+            self.outbox.clear()  # 清空已有邮件。
             update_ticket(
                 user=self.update_user,
                 ticket=self.existing_ticket,
                 comment="This is a private comment",
-                public=False,  # Private followup
+                public=False,  # 添加私有处理记录。
             )
 
             email_cnt = len(self.outbox)
@@ -499,26 +497,28 @@ class TicketEmailNotificationTests(TestCase):
                 f"Expected 0 email notifications for private followup when setting is enabled. {email_cnt} were sent.",
             )
         finally:
-            # Restore original setting
+            # 恢复原配置项。
             helpdesk_settings.HELPDESK_PRIVATE_FOLLOWUP_MEANS_NO_EMAILS = (
                 original_setting
             )
 
     def test_private_followup_setting_does_not_affect_public_followups(self):
-        """Test that public follow-ups still send emails when HELPDESK_PRIVATE_FOLLOWUP_MEANS_NO_EMAILS is True."""
-        # Enable the setting
+        """
+        开启私有记录禁邮配置后，公开处理记录仍发送邮件。
+        """
+        # 启用配置。
         original_setting = getattr(
             helpdesk_settings, "HELPDESK_PRIVATE_FOLLOWUP_MEANS_NO_EMAILS", False
         )
         helpdesk_settings.HELPDESK_PRIVATE_FOLLOWUP_MEANS_NO_EMAILS = True
 
         try:
-            self.outbox.clear()  # Clear any existing emails
+            self.outbox.clear()  # 清空已有邮件。
             update_ticket(
                 user=self.update_user,
                 ticket=self.existing_ticket,
                 comment="This is a public comment",
-                public=True,  # Public followup
+                public=True,  # 添加公开处理记录。
             )
 
             email_cnt = len(self.outbox)
@@ -528,7 +528,7 @@ class TicketEmailNotificationTests(TestCase):
                 "Expected email notifications for public followup even when private followup setting is enabled.",
             )
 
-            # Verify submitter received email
+            # 确认提交人收到邮件。
             recipient_list = [email.to[0] for email in self.outbox]
             self.assertIn(
                 self.existing_ticket.submitter_email,
@@ -536,35 +536,37 @@ class TicketEmailNotificationTests(TestCase):
                 "Submitter should receive email for public followup.",
             )
         finally:
-            # Restore original setting
+            # 恢复原配置项。
             helpdesk_settings.HELPDESK_PRIVATE_FOLLOWUP_MEANS_NO_EMAILS = (
                 original_setting
             )
 
     def test_private_followup_setting_blocks_assigned_user_emails(self):
-        """Test that HELPDESK_PRIVATE_FOLLOWUP_MEANS_NO_EMAILS also blocks emails to assigned users."""
-        # Enable the setting and assign a user to the ticket
+        """
+        验证私有记录禁邮配置也阻止向处理人发邮件。
+        """
+        # 启用配置，并为工单分配处理人。
         original_setting = getattr(
             helpdesk_settings, "HELPDESK_PRIVATE_FOLLOWUP_MEANS_NO_EMAILS", False
         )
         helpdesk_settings.HELPDESK_PRIVATE_FOLLOWUP_MEANS_NO_EMAILS = True
 
         try:
-            # Assign ticket to a user first
+            # 先将工单分配给用户。
             update_ticket(
                 user=self.update_user,
                 ticket=self.existing_ticket,
                 owner=self.assigned_user.id,
                 public=True,
             )
-            self.outbox.clear()  # Clear assignment emails
+            self.outbox.clear()  # 清空分配产生的邮件。
 
-            # Now make a private comment - normally this would email the assigned user
+            # 添加私有评论；通常这会通知处理人。
             update_ticket(
                 user=self.update_user,
                 ticket=self.existing_ticket,
                 comment="This is a private comment for assigned user",
-                public=False,  # Private followup
+                public=False,  # 添加私有处理记录。
             )
 
             email_cnt = len(self.outbox)
@@ -574,14 +576,16 @@ class TicketEmailNotificationTests(TestCase):
                 f"Expected 0 email notifications for private followup when setting is enabled. {email_cnt} were sent.",
             )
         finally:
-            # Restore original setting
+            # 恢复原配置项。
             helpdesk_settings.HELPDESK_PRIVATE_FOLLOWUP_MEANS_NO_EMAILS = (
                 original_setting
             )
 
     def test_private_followup_setting_blocks_notify_all_submitter_emails(self):
-        """Test that HELPDESK_PRIVATE_FOLLOWUP_MEANS_NO_EMAILS blocks emails when NOTIFY_SUBMITTER_FOR_ALL_TICKET_CHANGES is True."""
-        # Enable both settings
+        """
+        即使开启所有变更通知提交人，私有记录禁邮配置仍阻止邮件。
+        """
+        # 同时启用两项配置。
         original_setting = getattr(
             helpdesk_settings, "HELPDESK_PRIVATE_FOLLOWUP_MEANS_NO_EMAILS", False
         )
@@ -592,24 +596,23 @@ class TicketEmailNotificationTests(TestCase):
         helpdesk_settings.HELPDESK_NOTIFY_SUBMITTER_FOR_ALL_TICKET_CHANGES = True
 
         try:
-            self.outbox.clear()  # Clear any existing emails
+            self.outbox.clear()  # 清空已有邮件。
             update_ticket(
                 user=self.update_user,
                 ticket=self.existing_ticket,
                 comment="This is a private comment",
-                public=False,  # Private followup
+                public=False,  # 添加私有处理记录。
             )
 
             email_cnt = len(self.outbox)
-            # Even though NOTIFY_SUBMITTER_FOR_ALL_TICKET_CHANGES is True,
-            # HELPDESK_PRIVATE_FOLLOWUP_MEANS_NO_EMAILS should override it
+            # 即使所有变更通知提交人的配置为 True，私有记录禁邮配置也应优先。
             self.assertEqual(
                 email_cnt,
                 0,
                 f"Expected 0 email notifications for private followup when setting is enabled, even with notify all enabled. {email_cnt} were sent.",
             )
         finally:
-            # Restore original settings
+            # 恢复原配置。
             helpdesk_settings.HELPDESK_PRIVATE_FOLLOWUP_MEANS_NO_EMAILS = (
                 original_setting
             )
@@ -618,17 +621,19 @@ class TicketEmailNotificationTests(TestCase):
             )
 
     def test_private_followup_setting_blocks_cc_user_emails(self):
-        """Test that HELPDESK_PRIVATE_FOLLOWUP_MEANS_NO_EMAILS also blocks emails to CC'd users."""
+        """
+        验证私有记录禁邮配置也阻止向抄送用户发邮件。
+        """
         from helpdesk.update_ticket import subscribe_to_ticket_updates
 
-        # Enable the setting
+        # 启用配置。
         original_setting = getattr(
             helpdesk_settings, "HELPDESK_PRIVATE_FOLLOWUP_MEANS_NO_EMAILS", False
         )
         helpdesk_settings.HELPDESK_PRIVATE_FOLLOWUP_MEANS_NO_EMAILS = True
 
         try:
-            # Add a CC user to the ticket
+            # 为工单添加抄送用户。
             cc_user = User.objects.create(
                 username="cc_user",
                 email="cc@djangohelpdesk.com",
@@ -637,14 +642,14 @@ class TicketEmailNotificationTests(TestCase):
                 ticket=self.existing_ticket, user_id=cc_user.id, can_view=True
             )
 
-            self.outbox.clear()  # Clear any existing emails
+            self.outbox.clear()  # 清空已有邮件。
 
-            # Make a private comment - normally this would email CC'd users
+            # 添加私有评论；通常这会通知抄送用户。
             update_ticket(
                 user=self.update_user,
                 ticket=self.existing_ticket,
                 comment="This is a private comment that CC users should not see",
-                public=False,  # Private followup
+                public=False,  # 添加私有处理记录。
             )
 
             email_cnt = len(self.outbox)
@@ -654,7 +659,7 @@ class TicketEmailNotificationTests(TestCase):
                 f"Expected 0 email notifications for private followup when setting is enabled (including CC users). {email_cnt} were sent.",
             )
         finally:
-            # Restore original setting
+            # 恢复原配置项。
             helpdesk_settings.HELPDESK_PRIVATE_FOLLOWUP_MEANS_NO_EMAILS = (
                 original_setting
             )

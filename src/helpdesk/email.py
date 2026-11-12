@@ -1,5 +1,5 @@
 """
-Django Helpdesk - A Django powered ticket tracker for small enterprise.
+Django Helpdesk：基于 Django、面向小型企业的工单跟踪系统。
 
 (c) Copyright 2008 Jutda. Copyright 2018 Timothy Hobbs. All Rights Reserved.
 See LICENSE for details.
@@ -45,7 +45,7 @@ from helpdesk.models import FollowUp, IgnoreEmail, Queue, Ticket
 from helpdesk.signals import new_ticket_done, update_ticket_done
 from helpdesk.update_ticket import create_ticket_backlinks
 
-# import User model, which may be a custom model
+# 导入用户模型，可能是自定义模型。
 User = get_user_model()
 
 MULTIPLE_USERS_SAME_EMAIL_MSG = "CC email address is linked to more than 1 active user"
@@ -57,31 +57,20 @@ STRIPPED_SUBJECT_STRINGS = [
     "Automatic reply: ",
 ]
 
-# Name of the attachment holding the raw HTML body of an inbound email.
+# 用于保存入站邮件原始 HTML 正文的附件文件名。
 #
-# Stored with a .txt extension on purpose. The body is attacker controlled:
-# anyone able to email a queue can put arbitrary markup and script in it, and
-# attachments are linked straight from the ticket page and served inline by the
-# web server, which derives the content type from the extension. Naming this
-# .html therefore executed the sender's JavaScript in the staff member's session
-# as soon as they opened the attachment while triaging the ticket.
+# 刻意保存为 .txt：任何能给队列发邮件的人都可能在正文中放入任意 HTML 和脚本。附件从工单页直接链接，由 Web 服务器按扩展名内联提供；若保存为 .html，工作人员打开附件时就可能在登录会话中执行发件人的脚本。
 #
-# The stored extension is what the web server keys off, so it governs safety.
-# The mime_type recorded in the database is a separate field used only for
-# display and to decide what can be rendered, so it stays text/html: that is
-# what the bytes actually are, and it is what drives the sanitized preview in
-# helpdesk.views.staff.attachment_preview.
+# 存储扩展名决定 Web 服务器如何提供文件，因此影响安全性。数据库中的 mime_type 是独立字段，仅用于展示和决定是否可预览；仍保留 text/html，准确描述字节内容，并驱动 attachment_preview 中的安全清理预览。
 #
-# Deliberately not wrapped in gettext: a translated filename can change the
-# extension (es_CO rendered this as "email_html_body.html.") and so change what
-# the web server serves.
+# 文件名不使用 gettext 翻译，避免译文改变扩展名。例如 es_CO 曾将其译为 email_html_body.html.，进而改变服务器提供文件的方式。
 HTML_EMAIL_ATTACHMENT_FILENAME = "email_html_body.txt"
 
 
 def process_email(quiet: bool = False, debug_to_stdout: bool = False):
     if debug_to_stdout:
         print("Extracting email into queues...")
-    q: Queue()  # Typing ahead of time for loop to make it more useful in an IDE
+    q: Queue()  # 提前添加循环变量类型信息，改善 IDE 提示。
     for q in Queue.objects.filter(
         email_box_type__isnull=False, allow_email_submission=True
     ):
@@ -99,17 +88,17 @@ def process_email(quiet: bool = False, debug_to_stdout: bool = False):
         if q.logging_type in logging_types:
             logger.setLevel(logging_types[q.logging_type])
         elif not q.logging_type or q.logging_type == "none":
-            # disable all handlers so messages go to nowhere
+            # 移除全部处理器，使日志暂不输出。
             logger.handlers = []
             logger.propagate = False
         if quiet:
             logger.propagate = (
-                False  # do not propagate to root logger that would log to console
+                False  # 不向根日志记录器传播，避免输出到控制台。
             )
-        # Log messages to specific file only if the queue has it configured
+        # 仅在队列配置了日志文件时写入专用文件。
         if (
             q.logging_type in logging_types
-        ) and q.logging_dir:  # if it's enabled and the dir is set
+        ) and q.logging_dir:  # 已启用日志且已指定目录时执行。
             log_file_handler = logging.FileHandler(
                 join(q.logging_dir, q.slug + "_get_email.log")
             )
@@ -135,7 +124,7 @@ def process_email(quiet: bool = False, debug_to_stdout: bool = False):
                 print("-" * 60)
                 traceback.print_exc(file=sys.stdout)
         finally:
-            # we must close the file handler correctly if it's created
+            # 若创建了文件处理器，必须正确关闭。
             try:
                 if log_file_handler:
                     log_file_handler.close()
@@ -169,10 +158,10 @@ def pop3_sync(q, logger, server):
             try:
                 msg = msgRaw.decode("utf-8")
             except UnicodeError:
-                # if couldn't decode easily, just leave it raw
+                # 无法直接解码时保留原始内容。
                 msg = msgRaw
         else:
-            # already a str
+            # 已经是字符串。
             msg = msgRaw
         msgNum = msg.split(" ")[0]
         logger.info(f"Processing message {msgNum}")
@@ -258,7 +247,7 @@ def imap_sync(q, logger, server):
                         f"Message {num} was ignored and deleted from IMAP server"
                     )
                 except TypeError:
-                    # Log the error with stacktrace to help identify what went wrong
+                    # 记录错误及调用栈，帮助定位问题。
                     logger.exception(f"Unexpected error processing message {num}")
                 else:
                     if ticket:
@@ -283,11 +272,7 @@ def imap_sync(q, logger, server):
 
 def imap_oauth_sync(q, logger, server):
     """
-    IMAP eMail server with OAUTH authentication.
-    Only tested against O365 implementation
-
-    Uses HELPDESK OAUTH Dict in Settings.
-
+    使用 OAuth 认证的 IMAP 邮件服务器，仅针对 O365 实现测试过。使用配置中的 HELPDESK OAuth 字典。
     """
 
     try:
@@ -307,14 +292,14 @@ def imap_oauth_sync(q, logger, server):
         )
 
         server.debug = helpdesk_settings.HELPDESK_IMAP_DEBUG_LEVEL
-        # TODO: Perhaps store the authentication string template externally? Settings? Queue Table?
+        # TODO：是否将认证字符串模板移到外部配置或队列表中？
         server.authenticate(
             "XOAUTH2",
             lambda x: (
                 f"user={q.email_box_user}\x01auth=Bearer {token['access_token']}\x01\x01".encode()
             ),
         )
-        # Select the Inbound Mailbox folder
+        # 选择入站邮件文件夹。
         server.select(q.email_box_imap_folder)
 
     except imaplib.IMAP4.abort:
@@ -355,7 +340,7 @@ def imap_oauth_sync(q, logger, server):
                     )
 
                 except TypeError:
-                    # Log the error with stacktrace to help identify what went wrong
+                    # 记录错误及调用栈，帮助定位问题。
                     logger.exception(f"Unexpected error processing message {num}")
 
                 else:
@@ -375,7 +360,7 @@ def imap_oauth_sync(q, logger, server):
             "IMAP retrieve failed. Is the folder '%s' spelled correctly, and does it exist on the server?",
             q.email_box_imap_folder,
         )
-    # Purged Flagged Messages & Logout
+    # 清除标记删除的邮件并退出登录。
     server.expunge()
     server.close()
     server.logout()
@@ -491,7 +476,7 @@ def process_queue(q, logger):
                             i,
                         )
                         try:
-                            # delete message file if ticket was successful
+                            # 成功创建或更新工单后删除邮件文件。
                             os.unlink(m)
                         except OSError as e:
                             logger.error("Unable to delete message %d (%s).", i, str(e))
@@ -527,9 +512,7 @@ def decode_mail_headers(string):
 
 def is_autoreply(message):
     """
-    Accepting message as something with .get(header_name) method
-    Returns True if it's likely to be auto-reply or False otherwise
-    So we don't start mail loops
+    接收提供 .get(header_name) 方法的邮件对象；疑似自动回复时返回 True，否则返回 False，以避免邮件循环。
     """
     any_if_this = [
         False
@@ -545,7 +528,7 @@ def is_autoreply(message):
 def create_ticket_cc(ticket, cc_list, logger):
     if not cc_list:
         return []
-    # Local import to deal with non-defined / circular reference problem
+    # 在函数内部导入，避免未定义引用或循环导入。
 
     new_ticket_ccs = []
     from helpdesk.views.staff import User, subscribe_to_ticket_updates
@@ -615,7 +598,7 @@ def create_object_from_email_message(message, ticket_id, payload, files, logger)
                 previous_followup = queryset.first()
                 ticket = previous_followup.ticket
         except FollowUp.DoesNotExist:
-            pass  # play along. The header may be wrong
+            pass  # 继续尝试处理，邮件头可能不准确。
 
     if previous_followup is None and ticket_id is not None:
         try:
@@ -624,15 +607,15 @@ def create_object_from_email_message(message, ticket_id, payload, files, logger)
             ticket = None
         else:
             new = False
-            # Check if the ticket has been merged to another ticket
+            # 检查此工单是否已合并到其他工单。
             if ticket.merged_to:
                 logger.info(f"Ticket has been merged to {ticket.merged_to.ticket}")
-                # Use the ticket in which it was merged to for next operations
+                # 后续操作使用合并后的主工单。
                 ticket = ticket.merged_to
 
     autoreply = is_autoreply(message)
 
-    # New issue, create a new <Ticket> instance
+    # 新问题：创建 Ticket 实例。
     if ticket is None:
         if not getattr(settings, "QUEUE_EMAIL_BOX_UPDATE_ONLY", False):
             ticket = Ticket.objects.create(
@@ -647,13 +630,12 @@ def create_object_from_email_message(message, ticket_id, payload, files, logger)
             logger.debug(f"Created new ticket {ticket.queue.slug}-{ticket.id}")
             new = True
         else:
-            # Possibly an email with no body but has an attachment
+            # 邮件可能没有正文，只有附件。
             logger.debug(
                 "The QUEUE_EMAIL_BOX_UPDATE_ONLY setting is True so new ticket not created."
             )
             return None
-    # Old issue being re-opened, unless the reply is an out-of-office or
-    # similar automatic response, which must not change the ticket status
+    # 重新打开已有问题；但外出通知等自动回复不得改变工单状态。
     elif ticket.status in helpdesk_settings.EMAIL_REOPEN_STATUSES and not autoreply:
         ticket.status = Ticket.REOPENED_STATUS
         ticket.save()
@@ -713,10 +695,10 @@ def create_object_from_email_message(message, ticket_id, payload, files, logger)
     create_ticket_backlinks(ticket, f, user=sender_user)
 
     if new:
-        # emit signal when a new ticket is created
+        # 创建新工单时发送信号。
         new_ticket_done.send(sender="create_object_from_email_message", ticket=ticket)
     else:
-        # emit signal with followup when the ticket is updated
+        # 更新工单时，携带处理记录发送信号。
         update_ticket_done.send(sender="create_object_from_email_message", followup=f)
     return ticket
 
@@ -724,9 +706,7 @@ def create_object_from_email_message(message, ticket_id, payload, files, logger)
 def send_info_email(
     message_id: str, f: FollowUp, ticket: Ticket, context: dict, queue: dict, new: bool
 ):
-    # send mail to appropriate people now depending on what objects
-    # were created and who was CC'd
-    # Add auto-reply headers because it's an auto-reply and we must
+    # 根据创建的对象和抄送名单向相关人员发邮件；自动回复需要添加相应邮件头。
     extra_headers = {
         "In-Reply-To": message_id,
         "Auto-Submitted": "auto-replied",
@@ -769,15 +749,13 @@ def send_info_email(
 def get_ticket_id_from_subject_slug(
     queue_slug: str, subject: str, logger: logging.Logger
 ) -> int | None:
-    """Get a ticket id from the subject string
-
-    Performs a match on the subject using the queue_slug as reference,
-    returning the ticket id if a match is found.
+    """
+    从邮件主题提取工单 ID；以 queue_slug 为参照匹配，匹配成功则返回 ID。
     """
     matchobj = re.match(r".*\[" + queue_slug + r"-(?P<id>\d+)\]", subject)
     ticket_id = None
     if matchobj:
-        # This is a reply or forward.
+        # 这是一封回复或转发邮件。
         ticket_id = matchobj.group("id")
         logger.info(f"Matched tracking ID {queue_slug}-{ticket_id}")
     else:
@@ -786,11 +764,11 @@ def get_ticket_id_from_subject_slug(
 
 
 def add_file_if_always_save_incoming_email_message(files_, message: str) -> None:
-    """When `settings.HELPDESK_ALWAYS_SAVE_INCOMING_EMAIL_MESSAGE` is `True`
-    add a file to the files_ list"""
+    """
+    当 HELPDESK_ALWAYS_SAVE_INCOMING_EMAIL_MESSAGE 为 True 时，将邮件文件加入 files_ 列表。
+    """
     if getattr(settings, "HELPDESK_ALWAYS_SAVE_INCOMING_EMAIL_MESSAGE", False):
-        # save message as attachment in case of some complex markup renders
-        # wrong
+        # 将邮件保存为附件，以备复杂标记渲染异常时查看原文。
         files_.append(
             SimpleUploadedFile(
                 _("original_message.eml").replace(
@@ -810,13 +788,16 @@ def get_encoded_body(body: str) -> str:
 
 
 def get_body_from_fragments(body) -> str:
-    """Gets a body from the fragments, joined by a double line break"""
+    """
+    用两个换行符连接正文片段，得到完整正文。
+    """
     return "\n\n".join(f.content for f in EmailReplyParser.read(body).fragments)
 
 
 def get_email_body_from_part_payload(part) -> str:
-    """Gets an decoded body from the payload part, if the decode fails,
-    returns without encoding"""
+    """
+    解码载荷中的正文；解码失败时保留原内容。
+    """
     try:
         return encoding.smart_str(part.get_payload(decode=True))
     except UnicodeDecodeError:
@@ -843,13 +824,12 @@ def mime_content_to_string(
     part: EmailMessage,
 ) -> str:
     """
-    Extract the content from the MIME body part
-    :param part: the MIME part to extract the content from
+    提取 MIME 正文部分的内容。
+    :param part: 要读取内容的 MIME 部分。
     """
     content_bytes = part.get_payload(decode=True)
     charset = part.get_content_charset()
-    # The default for MIME email is 7bit which requires special decoding to utf-8 so make sure
-    # we handle the decoding correctly
+    # MIME 邮件默认 7bit，转为 UTF-8 时可能需要额外解码，应正确处理。
     if part["Content-Transfer-Encoding"] in [None, "8bit", "7bit"] and (
         charset == "utf-8" or charset is None
     ):
@@ -860,10 +840,10 @@ def mime_content_to_string(
 
 def parse_email_content(mime_content: str, is_extract_full_email_msg: bool) -> str:
     if is_extract_full_email_msg:
-        # Take the full content including encapsulated "forwarded" and "reply" sections
+        # 获取包含历史转发和回复部分的完整内容。
         return mime_content
     else:
-        # Just get the primary part of the email and drop off any text below the actual response text
+        # 仅获取主要正文，去除实际回复文字以下的历史内容。
         return EmailReplyParser.parse_reply(mime_content)
 
 
@@ -873,26 +853,20 @@ def extract_email_message_content(
     include_chained_msgs: bool,
 ) -> (str, str):
     """
-    Uses the get_body() method of the email package to extract the email message content.
-    If there is an HTML version of the email message content then it is stored as an attachment.
-    If there is a plain text part then that is used for storing the email content against the ticket.
-    Otherwise if there is just an HTML part then the HTML is parsed to extract a simple text message.
-    There is special handling for the case when a multipart/related part holds the message content when
-    there are multiple attachments to the email.
-    :param part: the base email MIME part to be searched
-    :param files: any MIME parts to be attached are added to this list
-    :param include_chained_msgs: flag to indicate if the entire email message content including past
-           replies must be extracted
+    使用 email 包的 get_body() 提取邮件正文。HTML 正文存为附件，优先以纯文本作为工单内容；只有 HTML 时，解析并提取简单文本。对包含多个附件的 multipart/related 正文单独处理。
+    :param part: 待查找的邮件 MIME 根部分。
+    :param files: 收集需保存为附件的 MIME 部分。
+    :param include_chained_msgs: 是否提取包含历史回复的完整邮件正文。
     """
     message_part: MIMEPart = part.get_body()
-    # handle the case where there is no content, just an attachment
+    # 处理只有附件、没有正文的情况。
     if not message_part:
         return None, None
     parent_part: MIMEPart = part
     content_type = message_part.get_content_type()
-    # Handle the possibility of a related part formatted email
+    # 处理 multipart/related 格式邮件。
     if "multipart/related" == content_type:
-        # We want the actual message text so try again on the related MIME part
+        # 尝试从 related MIME 部分重新提取实际正文。
         parent_part = message_part
         message_part = message_part.get_body(
             preferencelist=[
@@ -902,9 +876,9 @@ def extract_email_message_content(
         )
         content_type = message_part.get_content_type()
     mime_content = None
-    formatted_body = None  # Retain the original content by using a secondary variable if the HTML needs wrapping
+    formatted_body = None  # HTML 需要包裹时，使用辅助变量以保留原始内容。
     if "text/html" == content_type:
-        # add the HTML message as an attachment wrapping if necessary
+        # 将 HTML 正文保存为附件，必要时添加外层结构。
         mime_content = mime_content_to_string(message_part)
         if "<body" not in mime_content:
             formatted_body = f"<body>{mime_content}</body>"
@@ -917,44 +891,40 @@ def extract_email_message_content(
                 (mime_content if formatted_body is None else formatted_body).encode(
                     "utf-8"
                 ),
-                # Recorded in the database, never used to serve the file: the
-                # stored .txt extension is what keeps this inert. See
-                # HTML_EMAIL_ATTACHMENT_FILENAME.
+                # 此 MIME 类型仅记录到数据库，不用于提供文件；安全性由存储时的 .txt 扩展名保证，参见 HTML_EMAIL_ATTACHMENT_FILENAME。
                 "text/html",
             )
         )
-        # Try to get a plain part message
+        # 尝试获取纯文本正文。
         plain_message_part = parent_part.get_body(
             preferencelist=[
                 "plain",
             ]
         )
         if plain_message_part:
-            # Replace mime_content with the plain text part content
+            # 使用纯文本部分替换 mime_content。
             mime_content = mime_content_to_string(plain_message_part)
             message_part = plain_message_part
             content_type = "text/plain"
         else:
-            # Try to constitute the HTML response as plain text
+            # 尝试将 HTML 回复转换为纯文本。
             mime_content, _x = attempt_body_extract_from_html(
                 mime_content if formatted_body is None else formatted_body
             )
     else:
-        # Is either text/plain or some random content-type so just decode the part content and store as is
+        # 若为 text/plain 或其他内容类型，则解码后按原内容保存。
         mime_content = mime_content_to_string(message_part)
-    # We should now have the mime content
+    # 至此应已得到 MIME 内容。
     filtered_body = (
         parse_email_content(mime_content, include_chained_msgs) if mime_content else ""
     )
     if not filtered_body or "" == filtered_body.strip():
-        # A unit test that has a different HTML content to plain text which seems an invalid case as email
-        # tools should retain the HTML to be consistent with the plain text but manage this as a special case
-        # Try to constitute the HTML response as plain text
+        # 某测试邮件的 HTML 与纯文本正文不同，虽通常应保持一致，这里仍作为特殊情况处理并尝试提取 HTML 中的纯文本。
         if formatted_body:
             filtered_body, _x = attempt_body_extract_from_html(formatted_body)
         else:
             filtered_body = mime_content
-    # Only need the full message if the message_body excludes the chained messages
+    # 只有正文排除了历史邮件链时，才需另取完整邮件。
     return filtered_body, mime_content
 
 
@@ -967,7 +937,7 @@ def process_as_attachment(
     else:
         ext = mimetypes.guess_extension(part.get_content_type())
         name = f"part-{counter}{ext}"
-    # Extract payload accounting for attached multiparts
+    # 提取载荷时兼顾附加的 multipart。
     payload_bytes = (
         part.as_bytes() if part.is_multipart() else part.get_payload(decode=True)
     )
@@ -994,19 +964,13 @@ def extract_attachments(
     content_parts_excluded: bool = False,
 ) -> (int, bool):
     """
-    If the MIME part is a multipart and not identified as "inline" or "attachment" then
-    iterate over the sub parts recursively.
-    Otherwise extract MIME part content and add as an attachment.
-    It will recursively descend as appropriate ensuring that all parts not part of the message content
-    are added to the list of files to be attached. To cater for the possibility of text/plain and text/html parts
-    that are further down in the multipart hierarchy than the ones that ones meant to provide that content,
-    iterators are selectively used.
-    :param part: the email MIME part to be processed
-    :param files: any MIME part content or MIME parts to be attached are added to this list
-    :param logger: the logger to use for this MIME part processing
-    :param counter: the count of MIME parts added as attachment
-    :param content_parts_excluded: the MIME part(s) that provided the message content have been excluded
-    :returns the count of mime parts added as attachments and a boolean if the content parts have been excluded
+    遇到未标记为 inline 或 attachment 的 multipart 时，递归遍历子部分；否则提取内容并保存为附件。确保所有非正文 MIME 部分进入附件列表，并按需使用迭代器，区分嵌套层级更深的 text/plain、text/html 与实际正文。
+    :param part: 待处理的 MIME 部分。
+    :param files: 收集附件内容或 MIME 部分的列表。
+    :param logger: 日志记录器。
+    :param counter: 已添加的附件计数。
+    :param content_parts_excluded: 是否已排除正文部分。
+    :return: 附件数量及是否已排除正文的布尔值。
     """
     content_type = target_part.get_content_type()
     content_maintype = target_part.get_content_maintype()
@@ -1014,25 +978,24 @@ def extract_attachments(
         "multipart" == content_maintype
         and target_part.get_content_disposition() not in ["inline", "attachment"]
     ):
-        # Cycle through all MIME parts in the email extracting the attachments that were not part of the message body
-        # If this is a "related" multipart then we can use the message part excluder iterator directly
+        # 遍历邮件各 MIME 部分，提取非正文附件；若为 related multipart，可直接使用排除正文的迭代器。
         if "multipart/related" == content_type:
             if content_parts_excluded:
-                # This should really never happen in a properly constructed email message but...
+                # 格式正确的邮件一般不应出现此情况，但仍做兼容处理。
                 logger.warning(
                     "WARNING! Content type MIME parts have been excluded but a multipart/related has been encountered.\
                      There may be missing information in attachments."
                 )
             else:
                 content_parts_excluded = True
-            # Use the iterator that automatically excludes message content parts
+            # 使用自动排除正文 MIME 部分的迭代器。
             for part in target_part.iter_attachments():
                 counter, content_parts_excluded = extract_attachments(
                     part, files, logger, counter, content_parts_excluded
                 )
-        # The iterator must be different depending on whether we have already excluded message content parts
+        # 根据是否已排除正文部分，选择不同的迭代器。
         else:
-            # Content part might be 1 or 2 parts but will be at same level so track finding at least 1
+            # 正文可能占一至两个同级部分，因此至少记录是否找到一个。
             content_part_detected = False
             for part in target_part.iter_parts():
                 if not content_parts_excluded and part.get_content_type() in [
@@ -1041,12 +1004,11 @@ def extract_attachments(
                 ]:
                     content_part_detected = True
                     continue
-                # Recurse into the part to process embedded parts
+                # 递归处理内部嵌套的 MIME 部分。
                 counter, content_parts_excluded = extract_attachments(
                     part, files, logger, counter, content_parts_excluded
                 )
-            # If we have found 1 or more content parts then flag that the content parts have been omitted
-            # to ensure that other text/* parts are attached
+            # 找到正文后标记为已排除，确保其他 text/* 部分仍作为附件保存。
             if content_part_detected:
                 content_parts_excluded = True
     else:
@@ -1059,30 +1021,15 @@ def extract_email_metadata(
     message: str, queue: Queue, logger: logging.Logger
 ) -> Ticket:
     """
-    Extracts the text/plain  mime part if there is one as the ticket description and
-    stores the text/html part as an attachment if it is present.
-    If no text/plain  part is present then it will try to use the text/html part if
-    it is present as the ticket description by removing the HTML formatting.
-    If neither a text/plain or text/html is present then it will use the first text/*
-    MIME part that it finds as the ticket description.
-    By default it will always take only the actual message and drop any chained messages
-    from replies.
-    The HELPDESK_FULL_FIRST_MESSAGE_FROM_EMAIL settings can force the entire message to be
-    stored in the ticket if it is a new ticket by setting it to True.
-    In this scenario, if it is a reply that is a forwarded message with no actual message,
-    then the description will be sourced from the text/html part and the forwarded message
-    will be in the FollowUp record associated with the ticket.
-    It will iterate over every MIME part and store all MIME parts as attachments apart
-    from the text/plain part.
-    There may be a case for trying to exclude repeated signature images by checking if an
-    attachment of the same name already exists as an attachment on the ticket but that is
-    not implemented.
-    :param message: the raw email message received
-    :param queue: the queue that the message is assigned to
-    :param logger: the logger to be used
+    优先提取 text/plain 作为工单描述，并将 text/html 保存为附件。没有纯文本时，移除 HTML 格式后作为描述；两者都没有时使用找到的第一个 text/* 部分。默认只保留实际回复，去除历史邮件链。
+    HELPDESK_FULL_FIRST_MESSAGE_FROM_EMAIL 为 True 时，新工单保留完整首封邮件。转发邮件没有新正文时，描述取自 HTML 部分，转发内容放入关联的 FollowUp。
+    遍历各 MIME 部分，除作为正文的纯文本部分外，其余按规则保存为附件。通过同名判断去除重复签名图片的优化尚未实现。
+    :param message: 收到的原始邮件。
+    :param queue: 邮件所属队列。
+    :param logger: 日志记录器。
     """
-    # 'message' must be an RFC822 formatted message to correctly parse.
-    # NBot sure why but policy explicitly set to default is required for any messages with attachments in them
+    # message 必须符合 RFC822 格式，才能正确解析。
+    # 包含附件的邮件需要显式将 policy 设为 default，原实现尚未说明具体原因。
     message_obj: EmailMessage = email.message_from_string(
         message, EmailMessage, policy=policy.default
     )
@@ -1092,10 +1039,7 @@ def extract_email_metadata(
     sender_email = _("Unknown Sender")
     sender_hdr = message_obj.get("from")
     if sender_hdr:
-        # Parse the header which extracts the first email address in the list if more than one
-        # The parseaddr method returns a tuple in the form <real name> <email address>
-        # Only need the actual email address from the tuple not the "real name"
-        # Since the spec requires that all email addresses are ASCII, they will not be encoded
+        # 解析邮件头；多个地址时取第一个。parseaddr 返回真实姓名与邮箱的二元组，这里只取邮箱。按原文假设，邮箱地址是 ASCII，不进行额外编码。
         sender_email = email.utils.parseaddr(sender_hdr)[1]
 
     for ignore in IgnoreEmail.objects.filter(Q(queues=queue) | Q(queues__isnull=True)):
@@ -1106,13 +1050,13 @@ def extract_email_metadata(
                 else DeleteIgnoredTicketException()
             )
 
-    # First try to get ticket ID from the current queue's slug
+    # 先使用当前队列的 slug 提取工单 ID。
     ticket_id: int | None = get_ticket_id_from_subject_slug(queue.slug, subject, logger)
 
-    # If no ticket ID found in the current queue, check all other queues
-    original_queue = queue  # Store the original queue in case we need to revert
+    # 当前队列没有匹配时，检查其他队列。
+    original_queue = queue  # 保留原队列，以便需要时恢复。
     if ticket_id is None:
-        # Get all enabled queues except the current one, regardless of allow_email_submission
+        # 获取当前队列以外所有启用队列，不依赖 allow_email_submission。
         other_queues = Queue.objects.exclude(id=queue.id).filter(
             email_box_type__isnull=False
         )
@@ -1122,7 +1066,7 @@ def extract_email_metadata(
                 other_queue.slug, subject, logger
             )
             if ticket_id is not None:
-                # Found a matching ticket in another queue, use that queue instead
+                # 其他队列中找到匹配工单，切换到该队列。
                 logger.info(
                     f"Found ticket {ticket_id} matching subject in queue {other_queue.slug} "
                     f"instead of current queue {queue.slug}"
@@ -1130,7 +1074,7 @@ def extract_email_metadata(
                 queue = other_queue
                 break
 
-        # If no ticket ID was found in any queue, revert to the original queue for new ticket
+        # 所有队列都未匹配时，恢复原队列，用于新建工单。
         if ticket_id is None:
             queue = original_queue
             logger.info(
@@ -1138,7 +1082,7 @@ def extract_email_metadata(
             )
 
     files = []
-    # first message in thread, we save full body to avoid losing forwards and things like that
+    # 邮件线程的首封邮件保留完整正文，避免丢失转发内容。
     include_chained_msgs = bool(
         ticket_id is None
         and getattr(settings, "HELPDESK_FULL_FIRST_MESSAGE_FROM_EMAIL", False)
@@ -1146,19 +1090,18 @@ def extract_email_metadata(
     filtered_body, full_body = extract_email_message_content(
         message_obj, files, include_chained_msgs
     )
-    # If the base part is not a multipart then it will have already been processed as the vbody content so
-    # no need to process attachments
+    # 根部分不是 multipart 时，已作为正文处理，无需再次提取附件。
     if (
         "multipart" == message_obj.get_content_maintype()
         and helpdesk_settings.HELPDESK_ENABLE_ATTACHMENTS
     ):
-        # Find and attach all other parts or part contents as attachments
+        # 将其余 MIME 部分或其内容保存为附件。
         counter, content_parts_excluded = extract_attachments(
             message_obj, files, logger
         )
-        # Check if there is expected to be a content part
+        # 检查是否预期存在正文部分。
         if not content_parts_excluded and (filtered_body or full_body):
-            # Unexpected situation and may mean there is a hole in the email processing logic
+            # 非预期情况，可能表示邮件处理逻辑存在遗漏。
             logger.warning(
                 "Failed to exclude email content when parsing all MIME parts in the multipart.\
                  Verify that there were no text/* parts containing message content."

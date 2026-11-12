@@ -1,13 +1,13 @@
 #!/usr/bin/env python
 """
-Usage:
+用法：
 $ uv sync
 $ source .venv/bin/activate
 
-# To run entire test suite
+运行全部测试：
 $ python quicktest.py
 
-# Run specific tests
+运行指定测试：
 $ python quicktest.py -v 2 tests.<your_test_1> tests.<your_test_2>
 """
 

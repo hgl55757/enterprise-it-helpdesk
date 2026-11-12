@@ -1,4 +1,4 @@
-// Render ticket-list dates in the page's language and the user's timezone.
+// 按页面语言和用户时区显示工单列表日期。
 const dateLocale = document.documentElement.lang || undefined;
 const relativeDateFormatter = new Intl.RelativeTimeFormat(dateLocale, {numeric: 'auto'});
 const calendarDateFormatter = new Intl.DateTimeFormat(dateLocale, {

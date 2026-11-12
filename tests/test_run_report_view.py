@@ -10,7 +10,7 @@ from .helpers import get_staff_user
 
 class RunReportViewTests(TestCase):
     """
-    Test suite for the run report view which can render different types of reports.
+    测试能够渲染不同报表类型的报表执行视图。
     """
 
     @classmethod
@@ -30,20 +30,20 @@ class RunReportViewTests(TestCase):
         self.assertEqual(match.url_name, "run_report")
 
     def test_anonymous_user_cannot_access(self):
-        # Act
+        # 执行操作。
         r = self.client.get(self.url)
 
-        # Assert
+        # 检查结果。
         self.assertEqual(r.status_code, HTTPStatus.FOUND)
         self.assertRedirects(r, reverse("helpdesk:login") + f"?next={self.url}")
 
     def test_report_generation_works(self):
-        # Act: Alice our support staff logs in
+        # 操作：支持人员 Alice 登录。
         self.client.force_login(self.user)
 
         r = self.client.get(self.url)
 
-        # Assert
+        # 检查结果。
         self.assertEqual(r.status_code, HTTPStatus.OK)
         self.assertTemplateUsed(r, self.template)
         self.assertContains(r, "Reports")

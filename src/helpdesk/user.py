@@ -16,10 +16,10 @@ class HelpdeskUser:
         self.user = user
 
     def get_queues(self):
-        """Return the list of Queues the user can access.
-
-        :param user: The User (the class should have the has_perm method)
-        :return: A Python list of Queues
+        """
+        返回提供给用户选择的队列列表。
+        :param user: 提供 has_perm 方法的用户对象。
+        :return: Queue 对象列表。
         """
         user = self.user
         all_queues = Queue.objects.all()
@@ -52,24 +52,15 @@ class HelpdeskUser:
         return kbitems
 
     def accessible_queues(self):
-        """Queues this user may actually open a ticket in.
-
-        Narrower than get_queues(), which also returns every queue accepting
-        public submissions so that they appear in the queue pickers.
+        """
+        返回用户实际可打开其中工单的队列，比 get_queues() 更严格；后者为填充选择器还会包含接受公开提交的队列。
         """
         return [q for q in self.get_queues() if self.can_access_queue(q)]
 
     def accessible_tickets_q(self):
-        """can_access_ticket() as a Q, to apply to any Ticket queryset.
-
-        Expressed as a Q rather than a queryset so a caller that already has one
-        can narrow it in the same query instead of joining against a subquery.
-        Matching can_access_ticket() means a granted queue or a ticket assigned
-        to this user, whatever queue that ticket lives in.
-
-        Queue permissions are read with get_all_permissions() rather than
-        get_user_permissions(): the latter omits permissions held through a
-        group, which is how installations of any size grant queue access.
+        """
+        以 Q 条件表达 can_access_ticket() 规则，可应用于任意 Ticket 查询集，避免额外子查询。允许授权队列中的工单，或分配给当前用户的工单，不限后者所属队列。
+        使用 get_all_permissions() 读取直接权限和组权限；get_user_permissions() 会漏掉组授权。
         """
         if self.has_full_access():
             return Q()
@@ -77,19 +68,13 @@ class HelpdeskUser:
             return Q(pk__in=[])
         reachable = Q(assigned_to=self.user)
         if helpdesk_settings.HELPDESK_ENABLE_PER_QUEUE_STAFF_PERMISSION:
-            # Guarded on the setting for the same reason can_access_queue() is:
-            # with per-queue mode off, a queue permission grants nothing, and
-            # the two must not disagree about that.
+            # 与 can_access_queue() 保持相同配置判断：关闭按队列授权时，队列权限不授予访问资格，两处规则不能矛盾。
             reachable |= Q(queue__permission_name__in=self.user.get_all_permissions())
         return reachable
 
     def accessible_tickets(self):
-        """The queryset form of can_access_ticket(), for views and viewsets that
-        resolve a ticket from a caller-supplied id.
-
-        Single place where the rule lives: every path that serves or mutates a
-        ticket should start from this rather than from Ticket.objects, so that
-        forgetting the check is not the default.
+        """
+        can_access_ticket() 的查询集形式，供按客户端 ID 获取工单的视图使用。集中维护权限规则；所有读取或修改工单的路径应从此查询集开始，而不是直接使用 Ticket.objects，减少遗漏校验。
         """
         return Ticket.objects.filter(self.accessible_tickets_q())
 
@@ -108,11 +93,11 @@ class HelpdeskUser:
         )
 
     def can_access_queue(self, queue):
-        """Check if a certain user can access a certain queue.
-
-        :param user: The User (the class should have the has_perm method)
-        :param queue: The django-helpdesk Queue instance
-        :return: True if the user has permission (either by default or explicitly), false otherwise
+        """
+        检查用户是否可访问指定队列。
+        :param user: 提供 has_perm 的用户对象。
+        :param queue: Queue 实例。
+        :return: 通过默认或显式授权可访问时返回 True，否则 False。
         """
         if self.has_full_access():
             return True
@@ -123,8 +108,9 @@ class HelpdeskUser:
             )
 
     def can_access_ticket(self, ticket):
-        """Check to see if the user has permission to access
-        a ticket. If not then deny access."""
+        """
+        检查用户是否有权访问指定工单；无权时拒绝访问。
+        """
         user = self.user
         return bool(
             self.can_access_queue(ticket.queue)

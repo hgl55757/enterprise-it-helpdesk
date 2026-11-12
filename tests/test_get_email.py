@@ -36,10 +36,10 @@ from helpdesk.models import (
 from . import utils
 
 THIS_DIR = os.path.dirname(os.path.abspath(__file__))
-# class A addresses can't have first octet of 0
+# A 类地址的首个八位段不能为 0。
 unrouted_socks_server = "0.0.0.1"
 unrouted_email_server = "0.0.0.1"
-# the last user port, reserved by IANA
+# IANA 保留的用户端口范围最后一个端口。
 unused_port = "49151"
 
 fake_time = time.time()
@@ -58,11 +58,12 @@ class GetEmailCommonTests(TestCase):
         self.queue_public = Queue.objects.create(title="Test", slug="test")
         self.logger = logging.getLogger("helpdesk")
 
-    # tests correct syntax for command line option
+    # 测试命令行选项语法正确。
     def test_get_email_quiet_option(self):
-        """Test quiet option is properly propagated"""
-        # Test get_email with quiet set to True and also False, and verify
-        # handle receives quiet option set properly
+        """
+        验证 quiet 选项被正确传递。
+        """
+        # 分别以 quiet=True 和 False 调用 get_email，确认 handle 正确收到选项。
         for quiet_test_value in [True, False]:
             with mock.patch.object(
                 Command, "handle", return_value=None
@@ -74,8 +75,7 @@ class GetEmailCommonTests(TestCase):
 
     def test_email_with_blank_body_and_attachment(self):
         """
-        Tests that emails with blank bodies and attachments work.
-        https://github.com/django-helpdesk/django-helpdesk/issues/700
+        验证无正文但有附件的邮件。关联问题：https://github.com/django-helpdesk/django-helpdesk/issues/700
         """
         with open(
             os.path.join(THIS_DIR, "test_files/blank-body-with-attachment.eml"),
@@ -85,7 +85,7 @@ class GetEmailCommonTests(TestCase):
             ticket = helpdesk.email.extract_email_metadata(
                 test_email, self.queue_public, self.logger
             )
-        # title got truncated because of max_lengh of the model.title field
+        # 标题因模型字段 max_length 限制而被截断。
         assert ticket.title == (
             "Attachment without body - and a loooooooooooooooooooooooooooooooooo"
             "ooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo"
@@ -95,7 +95,7 @@ class GetEmailCommonTests(TestCase):
 
     def test_email_with_quoted_printable_body(self):
         """
-        Tests that emails with quoted-printable bodies work.
+        验证 quoted-printable 编码正文的邮件。
         """
         with open(
             os.path.join(THIS_DIR, "test_files/quoted_printable.eml"), encoding="utf-8"
@@ -121,8 +121,7 @@ class GetEmailCommonTests(TestCase):
 
     def test_email_with_8bit_encoding_and_utf_8(self):
         """
-        Tests that emails with 8bit transfer encoding and utf-8 charset
-        https://github.com/django-helpdesk/django-helpdesk/issues/732
+        验证 8bit 传输编码与 UTF-8 字符集邮件。关联问题：https://github.com/django-helpdesk/django-helpdesk/issues/732
         """
         with open(
             os.path.join(THIS_DIR, "test_files/all-special-chars.eml"), encoding="utf-8"
@@ -137,13 +136,7 @@ class GetEmailCommonTests(TestCase):
     @override_settings(HELPDESK_FULL_FIRST_MESSAGE_FROM_EMAIL=False)
     def test_email_with_utf_8_non_decodable_sequences(self):
         """
-        Tests that emails with utf-8 non-decodable sequences are parsed correctly
-        The forwarded part of the message must still be in the ticket description if
-        HELPDESK_FULL_FIRST_MESSAGE_FROM_EMAIL is set to True.
-        Otherwise it should only be in the Followup records Comment field
-        NOTE: This test weirdly tests having completely different content in the HTML part
-               than the PLAIN part so not sure about the validity of this as a test but
-               the code does support this oddity anyway for backwards compatibility
+        验证包含无法按 UTF-8 解码序列的邮件。保留完整首封邮件配置为 True 时，转发内容仍应出现在工单描述中；否则仅在 FollowUp.comment 中。此测试的 HTML 与纯文本内容不同，虽不典型，仍为向后兼容而支持。
         """
         with open(
             os.path.join(THIS_DIR, "test_files/utf-nondecodable.eml"), encoding="utf-8"
@@ -167,9 +160,7 @@ class GetEmailCommonTests(TestCase):
     @override_settings(HELPDESK_FULL_FIRST_MESSAGE_FROM_EMAIL=True)
     def test_email_with_forwarded_message_just_message_stored(self):
         """
-        The forwarded part of the message must still be in the ticket description if
-        HELPDESK_FULL_FIRST_MESSAGE_FROM_EMAIL is set to True.
-        Otherwise it should only be in the Followup records Comment field
+        保留完整首封邮件配置为 True 时，转发内容须保留在工单描述；否则仅出现在处理记录评论中。
         """
         with open(
             os.path.join(THIS_DIR, "test_files/forwarded-message.eml"), encoding="utf-8"
@@ -186,9 +177,7 @@ class GetEmailCommonTests(TestCase):
     @override_settings(HELPDESK_FULL_FIRST_MESSAGE_FROM_EMAIL=False)
     def test_email_with_forwarded_message_chained_messages_stored(self):
         """
-        The forwarded part of the message must still be in the ticket description if
-        HELPDESK_FULL_FIRST_MESSAGE_FROM_EMAIL is set to True.
-        Otherwise it should only be in the Followup records Comment field
+        保留完整首封邮件配置为 True 时，转发内容须保留在工单描述；否则仅出现在处理记录评论中。
         """
         with open(
             os.path.join(THIS_DIR, "test_files/forwarded-message.eml"), encoding="utf-8"
@@ -208,8 +197,7 @@ class GetEmailCommonTests(TestCase):
 
     def test_will_delete_ignored_email(self):
         """
-        Tests if an email will be ignored if configured to do so and throws the correct exception
-        to ensure the email is deleted
+        按配置忽略邮件，并抛出正确异常以确保从邮箱删除。
         """
         message, from_meta, _ = utils.generate_text_email(locale="es_ES")
         ignore = IgnoreEmail(
@@ -221,8 +209,7 @@ class GetEmailCommonTests(TestCase):
 
     def test_will_not_delete_ignored_email(self):
         """
-        Tests if an email will be ignored if configured to do so and throws the correct exception
-        to ensure the email is NOT deleted
+        按配置忽略邮件，并抛出正确异常以确保不从邮箱删除。
         """
         message, from_meta, _ = utils.generate_text_email(locale="es_ES")
         ignore = IgnoreEmail(
@@ -234,14 +221,14 @@ class GetEmailCommonTests(TestCase):
 
     def test_utf8_filename_attachment(self):
         """
-        Tests if an attachment correctly sent with a UTF8 filename in disposition is extracted correctly
+        验证从 Content-Disposition 中正确提取 UTF-8 附件文件名。
         """
         filename = "TeléfonoMañana.txt"
         part = utils.generate_file_mime_part(locale="es_ES", filename=filename)
         files: list[SimpleUploadedFile] = []
         process_as_attachment(part, counter=1, files=files, logger=self.logger)
         sent_file: SimpleUploadedFile = files[0]
-        # The extractor prepends a part identifier so compare the ending
+        # 提取器会添加部分标识前缀，因此比较末尾内容。
         self.assertTrue(
             sent_file.name.endswith(filename),
             f"Filename extracted does not match: {sent_file.name}",
@@ -249,7 +236,7 @@ class GetEmailCommonTests(TestCase):
 
     def test_wrong_extension_attachment(self):
         """
-        Tests if an attachment with a wrong extension doesn't stop the email process
+        无效扩展名附件不应中断邮件处理。
         """
         message, _, _ = utils.generate_multipart_email(
             type_list=["plain", "executable"]
@@ -271,7 +258,7 @@ class GetEmailCommonTests(TestCase):
 
     def test_multiple_attachments(self):
         """
-        Tests the saving of multiple attachments
+        验证保存多个附件。
         """
         message, _, _ = utils.generate_multipart_email(
             type_list=["plain", "file", "image"]
@@ -292,7 +279,7 @@ class GetEmailCommonTests(TestCase):
 
     def test_multiple_attachments_with_wrong_extension(self):
         """
-        Tests that a wrong extension won't stop from saving other valid attachment
+        无效扩展名附件不应妨碍其他有效附件保存。
         """
         message, _, _ = utils.generate_multipart_email(
             type_list=["plain", "executable", "file", "executable"]
@@ -313,7 +300,7 @@ class GetEmailCommonTests(TestCase):
 
     def test_email_with_multipart_as_attachment(self):
         """
-        Is a multipart attachment to an email correctly saved as an attachment
+        验证将 multipart 邮件附件正确保存为附件。
         """
         att_filename = "email_attachment.eml"
         message, _, _ = utils.generate_multipart_email(type_list=["plain", "html"])
@@ -336,7 +323,7 @@ class GetEmailCommonTests(TestCase):
 
         for att_retrieved in followup.followupattachment_set.all():
             if helpdesk.email.HTML_EMAIL_ATTACHMENT_FILENAME == att_retrieved.filename:
-                # Ignore the HTML formatted content of the email that is attached
+                # 忽略作为附件保存的 HTML 正文。
                 continue
             self.assertTrue(
                 att_retrieved.filename.endswith(att_filename),
@@ -352,11 +339,11 @@ class GetEmailCommonTests(TestCase):
 
     def test_email_with_inline_and_multipart_as_attachments(self):
         """
-        Test a multipart email with an inline attachment and a multipart email attachment to the email
+        验证同时包含内联附件和 multipart 邮件附件的邮件。
         """
         inline_att_filename = "inline_attachment.jpg"
         email_att_filename = "email_attachment2.eml"
-        # Create the inline attachment for the email using an ID so we can reference it in the email body
+        # 创建带 ID 的内联附件，以便正文引用。
         inline_image_id = "liTE5er6Dbnd"
         inline_attachment = utils.generate_image_mime_part(
             locale="en_US",
@@ -365,9 +352,9 @@ class GetEmailCommonTests(TestCase):
         )
         inline_attachment.add_header("X-Attachment-Id", inline_image_id)
         inline_attachment.add_header("Content-ID", "<" + inline_image_id + ">")
-        # Create the actual email with its plain and HTML parts
+        # 创建同时含纯文本和 HTML 部分的邮件。
         alt_email_message = MIMEMultipart("alternative")
-        # Create the plain and HTML that will reference the inline attachment
+        # 创建引用内联附件的纯文本和 HTML 正文。
         plain_body = (
             "Test with inline image: \n[image: " + inline_att_filename + "]\n\n"
         )
@@ -382,7 +369,7 @@ class GetEmailCommonTests(TestCase):
         )
         html_msg = MIMEText(html_body, "html")
         alt_email_message.attach(html_msg)
-        # Create the email to be attached and attach that as well
+        # 创建待附加的邮件，并将其加入附件。
         email_to_be_attached, _, _ = utils.generate_multipart_email(
             type_list=["plain", "html"]
         )
@@ -390,7 +377,7 @@ class GetEmailCommonTests(TestCase):
         email_as_attachment.add_header(
             "Content-Disposition", "attachment", filename=email_att_filename
         )
-        # Now create the base multipart and attach all the other parts to it
+        # 创建根 multipart 容器，并添加其他部分。
         related_message = MIMEMultipart("related")
         related_message.attach(alt_email_message)
         related_message.attach(inline_attachment)
@@ -400,7 +387,7 @@ class GetEmailCommonTests(TestCase):
         utils.add_simple_email_headers(
             base_message, locale="en_US", use_short_email=True
         )
-        # Now send the part to the email workflow
+        # 将邮件部分交给邮件处理流程。
         extract_email_metadata(base_message.as_string(), self.queue_public, self.logger)
 
         self.assertEqual(len(mail.outbox), 1)  # @UndefinedVariable
@@ -410,12 +397,12 @@ class GetEmailCommonTests(TestCase):
 
         ticket = Ticket.objects.get()
         followup = ticket.followup_set.get()
-        # Check both the inline and attachment are stored as attached files
+        # 检查内联内容和附件均作为附件文件保存。
         inline_found = False
         email_attachment_found = False
         for att_retrieved in followup.followupattachment_set.all():
             if helpdesk.email.HTML_EMAIL_ATTACHMENT_FILENAME == att_retrieved.filename:
-                # Ignore the HTML formatted content of the email that is attached
+                # 忽略作为附件保存的 HTML 正文。
                 continue
             if att_retrieved.filename.endswith(inline_att_filename):
                 inline_found = True
@@ -436,20 +423,19 @@ class GetEmailCommonTests(TestCase):
 
     def test_email_with_txt_as_attachment_with_simple_alternative_message(self):
         """
-        Test an email with a txt extension email attachment to the email where the message part of the
-        email is in a multipart/alternative directly off the main multipart/mixed (no multipart/related)
+        验证带 .txt 邮件附件的邮件，正文 multipart/alternative 直接位于主 multipart/mixed 下，不含 multipart/related。
         """
         email_att_filename = "the_quick_brown_fox.txt"
-        # Create the actual email with its plain and HTML parts
+        # 创建同时含纯文本和 HTML 部分的邮件。
         alt_email_message = MIMEMultipart("alternative")
-        # Create the plain and HTML that will reference the inline attachment
+        # 创建引用内联附件的纯文本和 HTML 正文。
         plain_body = "Is wet birds attached?\n\n"
         plain_msg = MIMEText(plain_body)
         alt_email_message.attach(plain_msg)
         html_body = "<div><div>Is wet birds attached?</div><br></div>"
         html_msg = MIMEText(html_body, "html")
         alt_email_message.attach(html_msg)
-        # Now create the base multipart and attach all the other parts to it
+        # 创建根 multipart 容器，并添加其他部分。
         base_message = MIMEMultipart("mixed")
         base_message.attach(alt_email_message)
         email_attachment = MIMEText("Wet birds don't fly at night.")
@@ -460,18 +446,18 @@ class GetEmailCommonTests(TestCase):
         utils.add_simple_email_headers(
             base_message, locale="en_US", use_short_email=True
         )
-        # Now send the part to the email workflow
+        # 将邮件部分交给邮件处理流程。
         extract_email_metadata(base_message.as_string(), self.queue_public, self.logger)
         self.assertEqual(len(mail.outbox), 1)  # @UndefinedVariable
         # self.assertEqual(f'[test-1] {base_message.get("subject")} (Opened)', mail.outbox[0].subject)
 
         ticket = Ticket.objects.get()
         followup = ticket.followup_set.get()
-        # Check  attachment is stored as attached file
+        # 检查附件已保存为附件文件。
         email_attachment_found = False
         for att_retrieved in followup.followupattachment_set.all():
             if helpdesk.email.HTML_EMAIL_ATTACHMENT_FILENAME == att_retrieved.filename:
-                # Ignore the HTML formatted content of the email that is attached
+                # 忽略作为附件保存的 HTML 正文。
                 continue
             if att_retrieved.filename.endswith(email_att_filename):
                 email_attachment_found = True
@@ -488,7 +474,7 @@ class GetEmailCommonTests(TestCase):
     @override_settings(QUEUE_EMAIL_BOX_UPDATE_ONLY=False)
     def test_email_for_new_ticket_when_setting_allows_create(self):
         """
-        A new ticket is created by email if the QUEUE_EMAIL_BOX_UPDATE_ONLY setting is False
+        QUEUE_EMAIL_BOX_UPDATE_ONLY=False 时，可通过邮件创建新工单。
         """
         message, _, _ = utils.generate_text_email(locale="en_GB")
         ticket = helpdesk.email.extract_email_metadata(
@@ -499,7 +485,7 @@ class GetEmailCommonTests(TestCase):
     @override_settings(QUEUE_EMAIL_BOX_UPDATE_ONLY=True)
     def test_email_for_no_new_ticket_when_setting_only_allows_update(self):
         """
-        A new ticket cannot be created by email if the QUEUE_EMAIL_BOX_UPDATE_ONLY setting is True
+        QUEUE_EMAIL_BOX_UPDATE_ONLY=True 时，不可通过邮件创建新工单。
         """
         message, _, _ = utils.generate_text_email(locale="es_ES")
         ticket = helpdesk.email.extract_email_metadata(
@@ -509,17 +495,17 @@ class GetEmailCommonTests(TestCase):
 
     def test_with_attachment_but_no_body_part(self):
         """
-        Test an email that has no body content but does have an attachment
+        验证没有正文但包含附件的邮件。
         """
         message, _, _ = utils.generate_multipart_email(
             type_list=["image"],
         )
-        # Now send the part to the email workflow
+        # 将邮件部分交给邮件处理流程。
         extract_email_metadata(message.as_string(), self.queue_public, self.logger)
         self.assertEqual(len(mail.outbox), 1)  # @UndefinedVariable
         ticket = Ticket.objects.get()
         followup = ticket.followup_set.get()
-        # Check  attachment is stored as attached file
+        # 检查附件已保存为附件文件。
         email_attachment_found = followup.followupattachment_set.exists()
         self.assertTrue(
             email_attachment_found,
@@ -528,18 +514,18 @@ class GetEmailCommonTests(TestCase):
 
     def test_with_attachment_but_empty_body(self):
         """
-        Test an email that has an empty body but does have an attachment
+        验证正文为空但包含附件的邮件。
         """
         message, _, _ = utils.generate_multipart_email(
             type_list=["plain", "image"],
             body="",
         )
-        # Now send the part to the email workflow
+        # 将邮件部分交给邮件处理流程。
         extract_email_metadata(message.as_string(), self.queue_public, self.logger)
         self.assertEqual(len(mail.outbox), 1)  # @UndefinedVariable
         ticket = Ticket.objects.get()
         followup = ticket.followup_set.get()
-        # Check  attachment is stored as attached file
+        # 检查附件已保存为附件文件。
         email_attachment_found = followup.followupattachment_set.exists()
         self.assertTrue(
             email_attachment_found,
@@ -552,12 +538,9 @@ class GetEmailCommonTests(TestCase):
         self, mock_create_object, mock_get_ticket_id
     ):
         """
-        Tests the logic for finding a ticket ID:
-        1. Not found in the current queue.
-        2. Found in another queue, leading to ticket association with that queue.
-        3. Not found in any queue, leading to a new ticket in the original queue.
+        验证工单 ID 查找：当前队列找不到时检查其他队列；其他队列匹配则关联该队列；全部不匹配则在原队列创建新工单。
         """
-        # Create additional queues for testing
+        # 创建额外的测试队列。
         queue_other1 = Queue.objects.create(
             title="Other Queue 1", slug="other1", email_box_type="local"
         )
@@ -565,13 +548,13 @@ class GetEmailCommonTests(TestCase):
             title="Other Queue 2", slug="other2", email_box_type="local"
         )
 
-        # Scenario 1: Ticket ID not found in current queue, then found in another queue
+        # 场景一：当前队列找不到工单 ID，其他队列找到。
         mock_get_ticket_id.side_effect = [
-            None,  # Not found in self.queue_public
-            123,  # Found in queue_other1
+            None,  # 在 self.queue_public 中未找到。
+            123,  # 在 queue_other1 中找到。
         ]
 
-        # We need to mock Queue.objects.exclude().filter() to return our specific other queues
+        # 模拟 Queue.objects.exclude().filter()，返回指定的其他队列。
         with patch("helpdesk.models.Queue.objects") as mock_queue_objects:
             mock_queue_objects.exclude.return_value.filter.return_value = [
                 queue_other1,
@@ -585,7 +568,7 @@ class GetEmailCommonTests(TestCase):
                 message.as_string(), self.queue_public, self.logger
             )
 
-            # Assert get_ticket_id_from_subject_slug was called for current and then other1
+            # 断言先对当前队列、再对 other1 调用主题工单 ID 提取函数。
             mock_get_ticket_id.assert_has_calls(
                 [
                     mock.call(self.queue_public.slug, mock.ANY, self.logger),
@@ -593,20 +576,20 @@ class GetEmailCommonTests(TestCase):
                 ]
             )
 
-            # Assert that create_object_from_email_message was called with the ticket ID and the other queue
+            # 断言创建函数收到匹配的工单 ID 和其他队列。
             mock_create_object.assert_called_once()
             args, _kwargs = mock_create_object.call_args
-            self.assertEqual(args[1], 123)  # ticket_id
-            self.assertEqual(args[2]["queue"], queue_other1)  # payload
+            self.assertEqual(args[1], 123)  # 工单 ID 参数。
+            self.assertEqual(args[2]["queue"], queue_other1)  # 邮件载荷参数。
 
         mock_get_ticket_id.reset_mock()
         mock_create_object.reset_mock()
 
-        # Scenario 2: Ticket ID not found in any queue, leading to a new ticket in the original queue
+        # 场景二：所有队列都找不到 ID，在原队列创建新工单。
         mock_get_ticket_id.side_effect = [
-            None,  # Not found in self.queue_public
-            None,  # Not found in queue_other1
-            None,  # Not found in queue_other2
+            None,  # 在 self.queue_public、queue_other1 和 queue_other2 中均未找到。
+            None,  
+            None,  
         ]
 
         with patch("helpdesk.models.Queue.objects") as mock_queue_objects:
@@ -622,7 +605,7 @@ class GetEmailCommonTests(TestCase):
                 message.as_string(), self.queue_public, self.logger
             )
 
-            # Assert get_ticket_id_from_subject_slug was called for all queues
+            # 断言对所有队列调用主题工单 ID 提取函数。
             mock_get_ticket_id.assert_has_calls(
                 [
                     mock.call(self.queue_public.slug, mock.ANY, self.logger),
@@ -631,7 +614,7 @@ class GetEmailCommonTests(TestCase):
                 ]
             )
 
-            # Assert that create_object_from_email_message was called with None ticket_id and the original queue
+            # 断言创建函数收到空工单 ID 和原始队列。
             mock_create_object.assert_called_once()
             args, _kwargs = mock_create_object.call_args
             self.assertIsNone(args[1])
@@ -654,9 +637,10 @@ class EmailTaskTests(TestCase):
         self.logger = logging.getLogger("helpdesk")
 
     def test_get_email_with_debug_to_stdout_option(self):
-        """Test debug_to_stdout option"""
-        # Test get_email with debug_to_stdout set to True and also False, and verify
-        # handle receives debug_to_stdout option set properly
+        """
+        测试 debug_to_stdout 选项。
+        """
+        # 分别以 debug_to_stdout=True 和 False 调用，确认 handle 正确接收选项。
         for debug_to_stdout in [True, False]:
             with mock.patch.object(
                 Command, "handle", return_value=None
@@ -670,7 +654,9 @@ class EmailTaskTests(TestCase):
 
     @patch("helpdesk.email.process_queue")
     def test_get_email_with_queue_failure(self, mocked_process_queue):
-        """Test all queues are processed if specified queues have exceptions"""
+        """
+        指定队列处理异常时，仍应继续处理其他队列。
+        """
         ret_values = [
             Exception(f"Error Q{i};") if (i in self.exception_queues) else None
             for i in range(1, self.num_queues + 1)
@@ -694,7 +680,9 @@ class EmailTaskTests(TestCase):
 
 
 class GetEmailParametricTemplate:
-    """TestCase that checks basic email functionality across methods and socks configs."""
+    """
+    在不同邮件获取方式和 SOCKS 配置下检查基本邮件功能。
+    """
 
     def setUp(self):
         self.temp_logdir = mkdtemp()
@@ -735,10 +723,10 @@ class GetEmailParametricTemplate:
         rmtree(self.temp_logdir)
 
     def test_read_plain_email(self):
-        """Tests reading plain text emails from a queue and creating tickets.
-        For each email source supported, we mock the backend to provide
-        authentically formatted responses containing our test data."""
-        # example email text from Django docs:
+        """
+        从队列读取纯文本邮件并创建工单；针对每种邮件来源模拟符合协议格式、包含测试数据的后端响应。
+        """
+        # 示例邮件文本来自 Django 文档。
         # https://docs.djangoproject.com/en/1.10/ref/unicode/
         test_email_from = "Arnbjörg Ráðormsdóttir <arnbjorg@example.com>"
         test_email_subject = "My visit to Sør-Trøndelag"
@@ -762,7 +750,7 @@ class GetEmailParametricTemplate:
                 call_command("get_email")
 
         else:
-            # Test local email reading
+            # 测试从本地目录读取邮件。
             if self.method == "local":
                 with (
                     mock.patch("os.listdir") as mocked_listdir,
@@ -780,8 +768,7 @@ class GetEmailParametricTemplate:
                     mocked_isfile.assert_any_call("/var/lib/mail/helpdesk/filename2")
 
             elif self.method == "pop3":
-                # mock poplib.POP3's list and retr methods to provide responses
-                # as per RFC 1939
+                # 按 RFC 1939 模拟 poplib.POP3 的 list 和 retr 响应。
                 pop3_emails = {
                     "1": ("+OK", test_email.split("\n")),
                     "2": ("+OK", test_email.split("\n")),
@@ -802,8 +789,7 @@ class GetEmailParametricTemplate:
                     call_command("get_email")
 
             elif self.method == "imap":
-                # mock imaplib.IMAP4's search and fetch methods with responses
-                # from RFC 3501
+                # 按 RFC 3501 模拟 imaplib.IMAP4 的 search 和 fetch 响应。
                 imap_emails = {
                     "1": ("OK", (("1", test_email),)),
                     "2": ("OK", (("2", test_email),)),
@@ -811,8 +797,7 @@ class GetEmailParametricTemplate:
                 imap_mail_list = ("OK", ("1 2",))
                 mocked_imaplib_server = mock.Mock()
                 mocked_imaplib_server.search = mock.Mock(return_value=imap_mail_list)
-                # we ignore the second arg as the data item/mime-part is
-                # constant (RFC822)
+                # 忽略第二个参数，因为数据项或 MIME 部分固定为 RFC822。
                 mocked_imaplib_server.fetch = mock.Mock(
                     side_effect=lambda x, _: imap_emails[x]
                 )
@@ -823,9 +808,7 @@ class GetEmailParametricTemplate:
                     call_command("get_email")
 
             elif self.method == "oauth":
-                # mock the oauthlib session and requests oauth backendclient
-                # then mock imaplib.IMAP4's search and fetch methods with responses
-                # from RFC 3501
+                # 模拟 oauthlib 会话和 requests OAuth 后端客户端，再按 RFC 3501 模拟 IMAP search、fetch 响应。
                 imap_emails = {
                     "1": ("OK", (("1", test_email),)),
                     "2": ("OK", (("2", test_email),)),
@@ -833,8 +816,7 @@ class GetEmailParametricTemplate:
                 imap_mail_list = ("OK", ("1 2",))
                 mocked_imaplib_server = mock.Mock()
                 mocked_imaplib_server.search = mock.Mock(return_value=imap_mail_list)
-                # we ignore the second arg as the data item/mime-part is
-                # constant (RFC822)
+                # 忽略第二个参数，因为数据项或 MIME 部分固定为 RFC822。
                 mocked_imaplib_server.fetch = mock.Mock(
                     side_effect=lambda x, _: imap_emails[x]
                 )
@@ -877,10 +859,10 @@ class GetEmailParametricTemplate:
             self.assertEqual(ticket2.description, test_email_body)
 
     def test_commas_in_mail_headers(self):
-        """Tests correctly decoding mail headers when a comma is encoded into
-        UTF-8. See bug report #832."""
-        # Create the from using standard RFC required formats
-        # Override the last_name to ensure we get a non-ascii character in it
+        """
+        验证邮件头中以 UTF-8 编码的逗号正确解码，参见问题 #832。
+        """
+        # 按 RFC 标准格式构造发件人，并覆盖 last_name，确保包含非 ASCII 字符。
         test_email_from_meta = utils.generate_email_address(
             "fr_FR", last_name_override="Bouissières"
         )
@@ -905,7 +887,7 @@ class GetEmailParametricTemplate:
                 call_command("get_email")
 
         else:
-            # Test local email reading
+            # 测试从本地目录读取邮件。
             if self.method == "local":
                 with (
                     mock.patch("os.listdir") as mocked_listdir,
@@ -923,8 +905,7 @@ class GetEmailParametricTemplate:
                     mocked_isfile.assert_any_call("/var/lib/mail/helpdesk/filename2")
 
             elif self.method == "pop3":
-                # mock poplib.POP3's list and retr methods to provide responses
-                # as per RFC 1939
+                # 按 RFC 1939 模拟 poplib.POP3 的 list 和 retr 响应。
                 pop3_emails = {
                     "1": ("+OK", test_email.split("\n")),
                     "2": ("+OK", test_email.split("\n")),
@@ -945,8 +926,7 @@ class GetEmailParametricTemplate:
                     call_command("get_email")
 
             elif self.method == "imap":
-                # mock imaplib.IMAP4's search and fetch methods with responses
-                # from RFC 3501
+                # 按 RFC 3501 模拟 imaplib.IMAP4 的 search 和 fetch 响应。
                 imap_emails = {
                     "1": ("OK", (("1", test_email),)),
                     "2": ("OK", (("2", test_email),)),
@@ -954,8 +934,7 @@ class GetEmailParametricTemplate:
                 imap_mail_list = ("OK", ("1 2",))
                 mocked_imaplib_server = mock.Mock()
                 mocked_imaplib_server.search = mock.Mock(return_value=imap_mail_list)
-                # we ignore the second arg as the data item/mime-part is
-                # constant (RFC822)
+                # 忽略第二个参数，因为数据项或 MIME 部分固定为 RFC822。
                 mocked_imaplib_server.fetch = mock.Mock(
                     side_effect=lambda x, _: imap_emails[x]
                 )
@@ -966,9 +945,7 @@ class GetEmailParametricTemplate:
                     call_command("get_email")
 
             elif self.method == "oauth":
-                # mock the oauthlib session and requests oauth backendclient
-                # then mock imaplib.IMAP4's search and fetch methods with responses
-                # from RFC 3501
+                # 模拟 oauthlib 会话和 requests OAuth 后端客户端，再按 RFC 3501 模拟 IMAP search、fetch 响应。
                 imap_emails = {
                     "1": ("OK", (("1", test_email),)),
                     "2": ("OK", (("2", test_email),)),
@@ -976,8 +953,7 @@ class GetEmailParametricTemplate:
                 imap_mail_list = ("OK", ("1 2",))
                 mocked_imaplib_server = mock.Mock()
                 mocked_imaplib_server.search = mock.Mock(return_value=imap_mail_list)
-                # we ignore the second arg as the data item/mime-part is
-                # constant (RFC822)
+                # 忽略第二个参数，因为数据项或 MIME 部分固定为 RFC822。
                 mocked_imaplib_server.fetch = mock.Mock(
                     side_effect=lambda x, _: imap_emails[x]
                 )
@@ -1022,11 +998,10 @@ class GetEmailParametricTemplate:
             self.assertEqual(ticket2.description, test_email_body)
 
     def test_read_email_with_template_tag(self):
-        """Tests reading plain text emails from a queue and creating tickets,
-        except this time the email body contains a Django template tag.
-        For each email source supported, we mock the backend to provide
-        authentically formatted responses containing our test data."""
-        # example email text from Django docs:
+        """
+        从队列读取含 Django 模板标签的纯文本邮件并创建工单；对各邮件来源模拟真实格式响应。
+        """
+        # 示例邮件文本来自 Django 文档。
         # https://docs.djangoproject.com/en/1.10/ref/unicode/
         test_email_from = "Arnbjörg Ráðormsdóttir <arnbjorg@example.com>"
         test_email_subject = "My visit to Sør-Trøndelag"
@@ -1052,7 +1027,7 @@ class GetEmailParametricTemplate:
                 call_command("get_email")
 
         else:
-            # Test local email reading
+            # 测试从本地目录读取邮件。
             if self.method == "local":
                 with (
                     mock.patch("os.listdir") as mocked_listdir,
@@ -1070,8 +1045,7 @@ class GetEmailParametricTemplate:
                     mocked_isfile.assert_any_call("/var/lib/mail/helpdesk/filename2")
 
             elif self.method == "pop3":
-                # mock poplib.POP3's list and retr methods to provide responses
-                # as per RFC 1939
+                # 按 RFC 1939 模拟 poplib.POP3 的 list 和 retr 响应。
                 pop3_emails = {
                     "1": ("+OK", test_email.split("\n")),
                     "2": ("+OK", test_email.split("\n")),
@@ -1092,8 +1066,7 @@ class GetEmailParametricTemplate:
                     call_command("get_email")
 
             elif self.method == "imap":
-                # mock imaplib.IMAP4's search and fetch methods with responses
-                # from RFC 3501
+                # 按 RFC 3501 模拟 imaplib.IMAP4 的 search 和 fetch 响应。
                 imap_emails = {
                     "1": ("OK", (("1", test_email),)),
                     "2": ("OK", (("2", test_email),)),
@@ -1101,8 +1074,7 @@ class GetEmailParametricTemplate:
                 imap_mail_list = ("OK", ("1 2",))
                 mocked_imaplib_server = mock.Mock()
                 mocked_imaplib_server.search = mock.Mock(return_value=imap_mail_list)
-                # we ignore the second arg as the data item/mime-part is
-                # constant (RFC822)
+                # 忽略第二个参数，因为数据项或 MIME 部分固定为 RFC822。
                 mocked_imaplib_server.fetch = mock.Mock(
                     side_effect=lambda x, _: imap_emails[x]
                 )
@@ -1113,9 +1085,7 @@ class GetEmailParametricTemplate:
                     call_command("get_email")
 
             elif self.method == "oauth":
-                # mock the oauthlib session and requests oauth backendclient
-                # then mock imaplib.IMAP4's search and fetch methods with responses
-                # from RFC 3501
+                # 模拟 oauthlib 会话和 requests OAuth 后端客户端，再按 RFC 3501 模拟 IMAP search、fetch 响应。
                 imap_emails = {
                     "1": ("OK", (("1", test_email),)),
                     "2": ("OK", (("2", test_email),)),
@@ -1123,8 +1093,7 @@ class GetEmailParametricTemplate:
                 imap_mail_list = ("OK", ("1 2",))
                 mocked_imaplib_server = mock.Mock()
                 mocked_imaplib_server.search = mock.Mock(return_value=imap_mail_list)
-                # we ignore the second arg as the data item/mime-part is
-                # constant (RFC822)
+                # 忽略第二个参数，因为数据项或 MIME 部分固定为 RFC822。
                 mocked_imaplib_server.fetch = mock.Mock(
                     side_effect=lambda x, _: imap_emails[x]
                 )
@@ -1167,29 +1136,25 @@ class GetEmailParametricTemplate:
             self.assertEqual(ticket2.description, test_email_body)
 
     def test_read_html_multipart_email(self):
-        """Tests reading multipart MIME (HTML body and plain text alternative)
-        emails from a queue and creating tickets.
-        For each email source supported, we mock the backend to provide
-        authentically formatted responses containing our test data."""
-        # example email text from Python docs:
+        """
+        从队列读取同时包含 HTML 与纯文本的 multipart MIME 邮件并创建工单；对各来源模拟真实格式响应。
+        """
+        # 示例邮件文本来自 Python 文档。
         # https://docs.python.org/3/library/email-examples.html
         me = "my@example.com"
         you = "your@example.com"
-        # NOTE: CC'd emails need to be alphabetical and tested as such!
-        # implementation uses sets, so only way to ensure tickets created
-        # in right order is to change set to list and sort it
+        # 抄送邮箱需按字母排序验证。实现使用集合，应转为列表并排序，才能确保测试顺序稳定。
         cc_one = "nobody@example.com"
         cc_two = "other@example.com"
         cc = cc_one + ", " + cc_two
         subject = "Link"
-        # Create message container - the correct MIME type is
-        # multipart/alternative.
+        # 创建邮件容器，正确 MIME 类型为 multipart/alternative。
         msg = MIMEMultipart("alternative")
         msg["Subject"] = subject
         msg["From"] = me
         msg["To"] = you
         msg["Cc"] = cc
-        # Create the body of the message (a plain-text and an HTML version).
+        # 创建纯文本和 HTML 两种正文。
         text = "Hi!\nHow are you?\nHere is the link you wanted:\nhttps://www.python.org"
         html = """\
         <html>
@@ -1202,12 +1167,10 @@ class GetEmailParametricTemplate:
         </body>
         </html>
         """
-        # Record the MIME types of both parts - text/plain and text/html.
+        # 记录两部分 MIME 类型：text/plain 和 text/html。
         part1 = MIMEText(text, "plain")
         part2 = MIMEText(html, "html")
-        # Attach parts into message container.
-        # According to RFC 2046, the last part of a multipart message, in this case
-        # the HTML message, is best and preferred.
+        # 将各部分加入邮件容器。按 RFC 2046，multipart 最后一个部分优先级最高，此处为 HTML。
         msg.attach(part1)
         msg.attach(part2)
 
@@ -1222,7 +1185,7 @@ class GetEmailParametricTemplate:
                 call_command("get_email")
 
         else:
-            # Test local email reading
+            # 测试从本地目录读取邮件。
             if self.method == "local":
                 with (
                     mock.patch("os.listdir") as mocked_listdir,
@@ -1242,8 +1205,7 @@ class GetEmailParametricTemplate:
                     mocked_isfile.assert_any_call("/var/lib/mail/helpdesk/filename2")
 
             elif self.method == "pop3":
-                # mock poplib.POP3's list and retr methods to provide responses
-                # as per RFC 1939
+                # 按 RFC 1939 模拟 poplib.POP3 的 list 和 retr 响应。
                 pop3_emails = {
                     "1": ("+OK", msg.as_string().split("\n")),
                     "2": ("+OK", msg.as_string().split("\n")),
@@ -1264,8 +1226,7 @@ class GetEmailParametricTemplate:
                     call_command("get_email")
 
             elif self.method == "imap":
-                # mock imaplib.IMAP4's search and fetch methods with responses
-                # from RFC 3501
+                # 按 RFC 3501 模拟 imaplib.IMAP4 的 search 和 fetch 响应。
                 imap_emails = {
                     "1": ("OK", (("1", msg.as_string()),)),
                     "2": ("OK", (("2", msg.as_string()),)),
@@ -1273,8 +1234,7 @@ class GetEmailParametricTemplate:
                 imap_mail_list = ("OK", ("1 2",))
                 mocked_imaplib_server = mock.Mock()
                 mocked_imaplib_server.search = mock.Mock(return_value=imap_mail_list)
-                # we ignore the second arg as the data item/mime-part is
-                # constant (RFC822)
+                # 忽略第二个参数，因为数据项或 MIME 部分固定为 RFC822。
                 mocked_imaplib_server.fetch = mock.Mock(
                     side_effect=lambda x, _: imap_emails[x]
                 )
@@ -1285,9 +1245,7 @@ class GetEmailParametricTemplate:
                     call_command("get_email")
 
             elif self.method == "oauth":
-                # mock the oauthlib session and requests oauth backendclient
-                # then mock imaplib.IMAP4's search and fetch methods with responses
-                # from RFC 3501
+                # 模拟 oauthlib 会话和 requests OAuth 后端客户端，再按 RFC 3501 模拟 IMAP search、fetch 响应。
                 imap_emails = {
                     "1": ("OK", (("1", msg.as_string()),)),
                     "2": ("OK", (("2", msg.as_string()),)),
@@ -1295,8 +1253,7 @@ class GetEmailParametricTemplate:
                 imap_mail_list = ("OK", ("1 2",))
                 mocked_imaplib_server = mock.Mock()
                 mocked_imaplib_server.search = mock.Mock(return_value=imap_mail_list)
-                # we ignore the second arg as the data item/mime-part is
-                # constant (RFC822)
+                # 忽略第二个参数，因为数据项或 MIME 部分固定为 RFC822。
                 mocked_imaplib_server.fetch = mock.Mock(
                     side_effect=lambda x, _: imap_emails[x]
                 )
@@ -1331,9 +1288,9 @@ class GetEmailParametricTemplate:
             ticket1 = get_object_or_404(Ticket, pk=1)
             self.assertEqual(ticket1.ticket_for_url, f"QQ-{ticket1.id}")
             self.assertEqual(ticket1.title, subject)
-            # plain text should become description
+            # 纯文本应成为工单描述。
             self.assertEqual(ticket1.description, text)
-            # HTML MIME part should be attached to follow up
+            # HTML MIME 部分应作为附件关联到处理记录。
             followup1 = get_object_or_404(FollowUp, pk=1)
             self.assertEqual(followup1.ticket.id, 1)
             attach1 = get_object_or_404(FollowUpAttachment, pk=1)
@@ -1350,9 +1307,9 @@ class GetEmailParametricTemplate:
             ticket2 = get_object_or_404(Ticket, pk=2)
             self.assertEqual(ticket2.ticket_for_url, f"QQ-{ticket2.id}")
             self.assertEqual(ticket2.title, subject)
-            # plain text should become description
+            # 纯文本应成为工单描述。
             self.assertEqual(ticket2.description, text)
-            # HTML MIME part should be attached to follow up
+            # HTML MIME 部分应作为附件关联到处理记录。
             followup2 = get_object_or_404(FollowUp, pk=2)
             self.assertEqual(followup2.ticket.id, 2)
             attach2 = get_object_or_404(FollowUpAttachment, pk=2)
@@ -1360,9 +1317,10 @@ class GetEmailParametricTemplate:
             self.assertEqual(attach2.filename, "email_html_body.txt")
 
     def test_read_pgp_signed_email(self):
-        """Tests reading a PGP signed email to ensure we handle base64
-        and PGP signatures appropriately."""
-        # example email text from #567 on GitHub
+        """
+        读取 PGP 签名邮件，验证 Base64 和 PGP 签名处理正确。
+        """
+        # 示例邮件来自 GitHub 问题 #567。
         with open(os.path.join(THIS_DIR, "test_files/pgp.eml"), encoding="utf-8") as fd:
             test_email = fd.read()
         test_mail_len = len(test_email)
@@ -1376,7 +1334,7 @@ class GetEmailParametricTemplate:
                 call_command("get_email")
 
         else:
-            # Test local email reading
+            # 测试从本地目录读取邮件。
             if self.method == "local":
                 with (
                     mock.patch("os.listdir") as mocked_listdir,
@@ -1393,8 +1351,7 @@ class GetEmailParametricTemplate:
                     mocked_isfile.assert_any_call("/var/lib/mail/helpdesk/filename1")
 
             elif self.method == "pop3":
-                # mock poplib.POP3's list and retr methods to provide responses
-                # as per RFC 1939
+                # 按 RFC 1939 模拟 poplib.POP3 的 list 和 retr 响应。
                 pop3_emails = {
                     "1": ("+OK", test_email.split("\n")),
                 }
@@ -1411,16 +1368,14 @@ class GetEmailParametricTemplate:
                     call_command("get_email")
 
             elif self.method == "imap":
-                # mock imaplib.IMAP4's search and fetch methods with responses
-                # from RFC 3501
+                # 按 RFC 3501 模拟 imaplib.IMAP4 的 search 和 fetch 响应。
                 imap_emails = {
                     "1": ("OK", (("1", test_email),)),
                 }
                 imap_mail_list = ("OK", ("1",))
                 mocked_imaplib_server = mock.Mock()
                 mocked_imaplib_server.search = mock.Mock(return_value=imap_mail_list)
-                # we ignore the second arg as the data item/mime-part is
-                # constant (RFC822)
+                # 忽略第二个参数，因为数据项或 MIME 部分固定为 RFC822。
                 mocked_imaplib_server.fetch = mock.Mock(
                     side_effect=lambda x, _: imap_emails[x]
                 )
@@ -1431,17 +1386,14 @@ class GetEmailParametricTemplate:
                     call_command("get_email")
 
             elif self.method == "oauth":
-                # mock the oauthlib session and requests oauth backendclient
-                # then mock imaplib.IMAP4's search and fetch methods with responses
-                # from RFC 3501
+                # 模拟 oauthlib 会话和 requests OAuth 后端客户端，再按 RFC 3501 模拟 IMAP search、fetch 响应。
                 imap_emails = {
                     "1": ("OK", (("1", test_email),)),
                 }
                 imap_mail_list = ("OK", ("1",))
                 mocked_imaplib_server = mock.Mock()
                 mocked_imaplib_server.search = mock.Mock(return_value=imap_mail_list)
-                # we ignore the second arg as the data item/mime-part is
-                # constant (RFC822)
+                # 忽略第二个参数，因为数据项或 MIME 部分固定为 RFC822。
                 mocked_imaplib_server.fetch = mock.Mock(
                     side_effect=lambda x, _: imap_emails[x]
                 )
@@ -1482,7 +1434,7 @@ class GetEmailParametricTemplate:
                 ticket1.description,
                 """hi, thanks for looking into this :)\n\nhttps://github.com/django-helpdesk/django-helpdesk/issues/567#issuecomment-342954233""",
             )
-            # MIME part should be attached to follow up
+            # MIME 部分应作为附件关联到处理记录。
             followup1 = get_object_or_404(FollowUp, pk=1)
             self.assertEqual(followup1.ticket.id, 1)
             attach1 = get_object_or_404(FollowUpAttachment, pk=1)
@@ -1508,12 +1460,14 @@ a9eiiQ+3V1v+7wWHXCzq
 -----END PGP SIGNATURE-----
 """,
             )
-            # should this be 'application/pgp-signature'?
+            # 这里是否应该使用 application/pgp-signature？
             # self.assertEqual(attach1.mime_type, 'text/plain')
 
 
 class GetEmailCCHandling(TestCase):
-    """TestCase that checks CC handling in email. Needs its own test harness."""
+    """
+    检查邮件抄送处理，需要独立测试环境。
+    """
 
     def setUp(self):
         self.temp_logdir = mkdtemp()
@@ -1582,23 +1536,22 @@ class GetEmailCCHandling(TestCase):
         rmtree(self.temp_logdir)
 
     def test_read_email_cc(self):
-        """Tests reading plain text emails from a queue and adding to a ticket,
-        particularly to test appropriate handling of CC'd emails."""
-        # first, check that test ticket exists
+        """
+        读取纯文本邮件并追加到工单，重点验证抄送地址处理。
+        """
+        # 先确认测试工单存在。
         ticket1 = get_object_or_404(Ticket, pk=1)
         self.assertEqual(ticket1.ticket_for_url, "CC-1")
         self.assertEqual(ticket1.title, "Original Ticket")
-        # only the staff_user is CC'd for now
+        # 当前仅 staff_user 为抄送用户。
         self.assertEqual(len(TicketCC.objects.filter(ticket=1)), 1)
         ccstaff = get_object_or_404(TicketCC, pk=1)
         self.assertEqual(ccstaff.user, User.objects.get(username="staff"))
         self.assertEqual(ticket1.assigned_to, User.objects.get(username="assigned"))
-        # example email text from Django docs:
+        # 示例邮件文本来自 Django 文档。
         # https://docs.djangoproject.com/en/1.10/ref/unicode/
         test_email_from = "submitter@example.com"
-        # NOTE: CC emails are in alphabetical order and must be tested as such!
-        # implementation uses sets, so only way to ensure tickets created
-        # in right order is to change set to list and sort it
+        # 抄送地址需按字母顺序验证；实现使用集合，转成列表并排序才能确保测试稳定。
         test_email_cc_one = "Alice Ráðormsdóttir <alice@example.com>"
         test_email_cc_two = "nobody@example.com"
         test_email_cc_three = "other@example.com"
@@ -1644,10 +1597,9 @@ class GetEmailCCHandling(TestCase):
 
             mocked_listdir.assert_called_with("/var/lib/mail/helpdesk/")
             mocked_isfile.assert_any_call("/var/lib/mail/helpdesk/filename1")
-        # 9 unique email addresses are CC'd when all is done
+        # 处理完成后有 9 个不同的抄送邮箱。
         self.assertEqual(len(TicketCC.objects.filter(ticket=1)), 9)
-        # next we make sure no duplicates were added, and the
-        # staff users nor submitter were not re-added as email TicketCCs
+        # 确认没有重复记录，工作人员和提交人也没有被重复添加为邮箱形式的 TicketCC。
         cc1 = get_object_or_404(TicketCC, pk=1)
         self.assertEqual(cc1.user, User.objects.get(username="staff"))
         cc2 = get_object_or_404(TicketCC, pk=2)
@@ -1669,13 +1621,13 @@ class GetEmailCCHandling(TestCase):
         self.assertEqual(cc9.email, "observer@example.com")
 
 
-# build matrix of test cases
+# 构建测试用例参数矩阵。
 case_methods = [c[0] for c in Queue._meta.get_field("email_box_type").choices]
-# uncomment if you want to run tests with socks - which is much slover
+# 如需测试 SOCKS，取消注释；测试速度会明显变慢。
 # case_socks = [False] + [c[0] for c in Queue._meta.get_field('socks_proxy_type').choices]
 case_socks = [False]
 case_matrix = list(itertools.product(case_methods, case_socks))
-# Populate TestCases from the matrix of parameters
+# 根据参数矩阵生成 TestCase。
 thismodule = sys.modules[__name__]
 for method, socks in case_matrix:
     if method == "local" and socks:

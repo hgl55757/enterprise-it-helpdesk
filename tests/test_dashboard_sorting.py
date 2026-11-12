@@ -1,9 +1,5 @@
 """
-The dashboard tables are sorted from `?ut_sort` / `?utcr_sort` / `?atrbcu_sort`
-/ `?una_sort`, which used to be passed to order_by() as-is. Django resolves
-double-underscore keys as relation traversals, so a staff user could order a
-table by a column of an unrelated table (a queue's plaintext mailbox password,
-another user's password hash, ...) and infer its value from the row order.
+仪表盘的 ut_sort、utcr_sort、atrbcu_sort、una_sort 曾直接传给 order_by()。双下划线路径可遍历关联，工作人员可按队列明文邮箱密码或其他用户密码哈希排序，并通过行顺序推断数据。此处验证排序允许列表。
 """
 
 from django.test import TestCase
@@ -42,7 +38,9 @@ class DashboardSortingTestCase(TestCase):
         return self.client.get(reverse("helpdesk:dashboard"), params)
 
     def test_injected_sort_field_is_ignored(self):
-        """Any sort key outside the allowlist falls back to the default sort."""
+        """
+        允许列表以外的排序键回退到默认排序。
+        """
         for param in SORT_PARAMS:
             for sorting in INJECTED_SORTS:
                 with self.subTest(param=param, sorting=sorting):
@@ -57,7 +55,9 @@ class DashboardSortingTestCase(TestCase):
                         self.assertEqual(response.context[context_var], "-created")
 
     def test_injected_sort_field_never_reaches_the_orm(self):
-        """The queryset behind the table must not order by the injected path."""
+        """
+        表格查询集不得按注入的关联路径排序。
+        """
         response = self.get_dashboard(una_sort="queue__email_box_pass")
         queryset = response.context["unassigned_tickets"].paginator.object_list
         self.assertEqual(list(queryset.query.order_by), ["-created"])

@@ -24,7 +24,9 @@ class KBDisabledTestCase(TestCase):
             reload_urlconf()
 
     def test_navigation(self):
-        """Test proper rendering of navigation.html by accessing the dashboard"""
+        """
+        通过访问仪表盘验证 navigation.html 正确渲染。
+        """
         from django.urls import NoReverseMatch
 
         self.client.login(username=get_staff_user().get_username(), password="password")
@@ -65,7 +67,9 @@ class StaffUserTestCaseMixin:
             pass
 
     def test_anonymous_user(self):
-        """Access to the dashboard always requires a login"""
+        """
+        访问仪表盘始终要求登录。
+        """
         response = self.client.get(reverse("helpdesk:dashboard"), follow=True)
         self.assertTemplateUsed(response, "helpdesk/registration/login.html")
 
@@ -74,9 +78,8 @@ class NonStaffUsersAllowedTestCase(StaffUserTestCaseMixin, TestCase):
     HELPDESK_ALLOW_NON_STAFF_TICKET_UPDATE = True
 
     def test_non_staff_allowed(self):
-        """If HELPDESK_ALLOW_NON_STAFF_TICKET_UPDATE is True,
-        authenticated, non-staff users should be able to access
-        the dashboard.
+        """
+        允许非工作人员更新工单的配置为 True 时，已登录普通用户应可访问仪表盘。
         """
         from helpdesk.decorators import is_helpdesk_staff
 
@@ -94,7 +97,7 @@ class NonStaffUsersAllowedTestCase(StaffUserTestCaseMixin, TestCase):
 
 
 class StaffUsersOnlyTestCase(StaffUserTestCaseMixin, TestCase):
-    # Use default values
+    # 使用默认值。
     HELPDESK_ALLOW_NON_STAFF_TICKET_UPDATE = False
 
     def setUp(self):
@@ -107,15 +110,17 @@ class StaffUsersOnlyTestCase(StaffUserTestCaseMixin, TestCase):
         )
 
     def test_staff_user_detection(self):
-        """Staff and non-staff users are correctly identified"""
+        """
+        正确识别工作人员与普通用户。
+        """
         from helpdesk.decorators import is_helpdesk_staff
 
         self.assertFalse(is_helpdesk_staff(self.non_staff_user))
         self.assertTrue(is_helpdesk_staff(get_staff_user()))
 
     def test_staff_can_access_dashboard(self):
-        """When HELPDESK_ALLOW_NON_STAFF_TICKET_UPDATE is False,
-        staff users should be able to access the dashboard.
+        """
+        允许非工作人员更新的配置为 False 时，工作人员仍可访问仪表盘。
         """
 
         user = get_staff_user()
@@ -124,8 +129,8 @@ class StaffUsersOnlyTestCase(StaffUserTestCaseMixin, TestCase):
         self.assertTemplateUsed(response, "helpdesk/dashboard.html")
 
     def test_non_staff_cannot_access_dashboard(self):
-        """When HELPDESK_ALLOW_NON_STAFF_TICKET_UPDATE is False,
-        non-staff users should not be able to access the dashboard.
+        """
+        允许非工作人员更新的配置为 False 时，普通用户不可访问仪表盘。
         """
         user = self.non_staff_user
         self.client.login(username=user.username, password=self.non_staff_user_password)
@@ -133,8 +138,8 @@ class StaffUsersOnlyTestCase(StaffUserTestCaseMixin, TestCase):
         self.assertTemplateUsed(response, "helpdesk/registration/login.html")
 
     def test_staff_rss(self):
-        """If HELPDESK_ALLOW_NON_STAFF_TICKET_UPDATE is False,
-        staff users should be able to access rss feeds.
+        """
+        允许非工作人员更新的配置为 False 时，工作人员可访问 RSS。
         """
         user = get_staff_user()
         self.client.login(username=user.username, password="password")
@@ -143,8 +148,8 @@ class StaffUsersOnlyTestCase(StaffUserTestCaseMixin, TestCase):
 
     @override_settings(HELPDESK_ALLOW_NON_STAFF_TICKET_UPDATE=False)
     def test_non_staff_cannot_rss(self):
-        """If HELPDESK_ALLOW_NON_STAFF_TICKET_UPDATE is False,
-        non-staff users should not be able to access rss feeds.
+        """
+        允许非工作人员更新的配置为 False 时，普通用户不可访问 RSS。
         """
         user = self.non_staff_user
         self.client.login(username=user.username, password=self.non_staff_user_password)
@@ -167,7 +172,9 @@ class StaffUsersOnlyTestCase(StaffUserTestCaseMixin, TestCase):
 class CustomStaffUserTestCase(StaffUserTestCaseMixin, TestCase):
     @staticmethod
     def custom_staff_filter(user):
-        """Arbitrary user validation function"""
+        """
+        自定义用户验证函数。
+        """
         return (
             user.is_authenticated
             and user.is_active
@@ -177,8 +184,8 @@ class CustomStaffUserTestCase(StaffUserTestCaseMixin, TestCase):
     HELPDESK_ALLOW_NON_STAFF_TICKET_UPDATE = custom_staff_filter
 
     def test_custom_staff_pass(self):
-        """If HELPDESK_ALLOW_NON_STAFF_TICKET_UPDATE is callable,
-        a custom access rule is applied.
+        """
+        允许非工作人员更新的配置为可调用对象时，应用自定义访问规则。
         """
         from helpdesk.decorators import is_helpdesk_staff
 
@@ -221,7 +228,9 @@ class HomePageAnonymousUserTestCase(TestCase):
         self.assertTemplateUsed("helpdesk/public_homepage.html")
 
     def test_redirect_to_login(self):
-        """Unauthenticated users are redirected to the login page if HELPDESK_REDIRECT_TO_LOGIN_BY_DEFAULT is True"""
+        """
+        默认跳转登录配置开启时，匿名用户被重定向到登录页。
+        """
         helpdesk_settings.HELPDESK_REDIRECT_TO_LOGIN_BY_DEFAULT = True
         response = self.client.get(reverse("helpdesk:home"))
         self.assertRedirects(response, reverse("helpdesk:login"))
@@ -247,16 +256,20 @@ class HomePageTestCase(TestCase):
         self.client.logout()
 
     def test_redirect_to_dashboard(self):
-        """Authenticated users are redirected to the dashboard"""
+        """
+        已登录用户被重定向到仪表盘。
+        """
         user = get_staff_user()
 
-        # login_view_ticketlist is False...
+        # login_view_ticketlist 为 False 的情况。
         user.usersettings_helpdesk.login_view_ticketlist = False
         user.usersettings_helpdesk.save()
         self.assertUserRedirectedToView(user, "helpdesk:dashboard")
 
     def test_no_user_settings_redirect_to_dashboard(self):
-        """Authenticated users are redirected to the dashboard if user settings are missing"""
+        """
+        缺少用户设置时，已登录用户仍重定向到仪表盘。
+        """
         from helpdesk.models import UserSettings
 
         user = get_staff_user()
@@ -265,7 +278,9 @@ class HomePageTestCase(TestCase):
         self.assertUserRedirectedToView(user, "helpdesk:dashboard")
 
     def test_redirect_to_ticket_list(self):
-        """Authenticated users are redirected to the ticket list based on their user settings"""
+        """
+        根据个人设置，将已登录用户重定向到工单列表。
+        """
         user = get_staff_user()
         user.usersettings_helpdesk.login_view_ticketlist = True
         user.usersettings_helpdesk.save()

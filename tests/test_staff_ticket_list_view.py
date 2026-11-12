@@ -13,8 +13,7 @@ User = get_user_model()
 
 class StaffTicketListViewTests(TestCase):
     """
-    Test suite for the internal staff ticket list view which holds the main
-    Data table, timeline, filters and custom queries.
+    工作人员工单列表测试，涵盖数据表、时间线、筛选和自定义查询。
     """
 
     def setUp(self):
@@ -53,38 +52,36 @@ class StaffTicketListViewTests(TestCase):
         self.assertEqual(match.url_name, "list")
 
     def test_anonymous_user_cannot_access(self):
-        # Arrange
+        # 准备测试数据。
         login_url = "{}?next={}".format(reverse("helpdesk:login"), self.url)
 
-        # Act
-        # Make an anonymous user directly access the ticket detail url
+        # 操作：匿名用户直接访问工单详情地址。
         r = self.client.get(self.url)
 
-        # Assert
-        # User should be redirected to login screen
+        # 断言：重定向到登录页面。
         self.assertEqual(r.status_code, HTTPStatus.FOUND)
         self.assertRedirects(r, login_url)
         self.assertTemplateNotUsed(r, self.template)
 
     def test_staff_user_can_access_ticket_list_page(self):
-        # Arrange: staff user logs in
+        # 准备：工作人员登录。
         self.client.force_login(self.staff_user)
 
-        # Act
+        # 执行操作。
         r = self.client.get(self.url)
 
-        # Assert
+        # 检查结果。
         self.assertEqual(r.status_code, HTTPStatus.OK)
         self.assertTemplateUsed(r, self.template)
         self.assertNotContains(r, "I should not be on this page")
 
-        # Check data table buttons is displayed
+        # 检查数据表按钮显示。
         self.assertContains(r, "Actions")
         self.assertContains(r, "Filters")
         self.assertContains(r, "Columns")
         self.assertContains(r, "Timeline")
 
-        # Check default query params are loaded
+        # 检查默认查询参数已加载。
         self.assertEqual(r.context["query_params"], self.default_params)
 
     def test_sorting_dropdown_lists_all_sortable_columns(self):
@@ -118,7 +115,7 @@ class StaffTicketListViewTests(TestCase):
         )
 
     def test_user_saved_queries_executed_correctly(self):
-        # Arrange: We create a public saved query for the user
+        # 准备：为用户创建共享的已保存查询。
         query = query_to_base64(self.default_params)
         ss = SavedSearch.objects.create(
             title="Password related tickets",
@@ -128,36 +125,36 @@ class StaffTicketListViewTests(TestCase):
         )
         self.client.force_login(self.staff_user)
 
-        # Act: Staff user loads a saved query
+        # 操作：工作人员加载已保存查询。
         r = self.client.get(self.url, data={"saved_query": str(ss.id)})
 
-        # Assert
+        # 检查结果。
         self.assertTrue(r.context["from_saved_query"])
         self.assertEqual(r.context["saved_query"], ss)
 
     def test_knowledge_base_items_and_queues_in_context(self):
-        # Arrange: staff user logs in
+        # 准备：工作人员登录。
         self.client.force_login(self.staff_user)
 
         kbitems = KBItem.objects.all()
         kbitem_choices = [(item.pk, str(item)) for item in KBItem.objects.all()]
         queues = Queue.objects.all()
 
-        # Act
+        # 执行操作。
         r = self.client.get(self.url)
 
-        # Assert
+        # 检查结果。
         self.assertEqual(r.status_code, HTTPStatus.OK)
         self.assertQuerySetEqual(r.context["queue_choices"], queues)
         self.assertQuerySetEqual(r.context["kb_items"], kbitems)
         self.assertEqual(r.context["kbitem_choices"], kbitem_choices)
 
     def test_knowledge_base_items_not_in_context_if_setting_is_disabled(self):
-        # Arrange
+        # 准备测试数据。
         KB_SETTINGS_PATH = "helpdesk.views.staff.helpdesk_settings.HELPDESK_KB_ENABLED"
         self.client.force_login(self.staff_user)
 
-        # Act & Assert
+        # 执行操作并检查结果。
         with patch(KB_SETTINGS_PATH, new=False):
             r = self.client.get(self.url)
             self.assertEqual(r.context["kb_items"], [])

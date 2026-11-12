@@ -1,14 +1,9 @@
 #!/usr/bin/python
 """
-Jutda Helpdesk - A Django powered ticket tracker for small enterprise.
+Jutda Helpdesk：基于 Django 的企业工单系统。
+scripts/get_email.py：供 cron 定期执行，检查队列配置的 POP、IMAP 邮箱或本地邮件目录，将新邮件创建为工单，或追加到已有工单。
 
 (c) Copyright 2008 Jutda. All Rights Reserved. See LICENSE for details.
-
-scripts/get_email.py - Designed to be run from cron, this script checks the
-                       POP and IMAP boxes, or a local mailbox directory,
-                       defined for the queues within a
-                       helpdesk, creating tickets from the new messages (or
-                       adding to existing tickets if needed)
 """
 
 from django.core.management.base import BaseCommand

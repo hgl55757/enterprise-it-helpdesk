@@ -56,11 +56,11 @@ class AttachmentIntegrationTests(TestCase):
             }
         )
 
-        # Ensure ticket form submits with attachment successfully
+        # 确认带附件的工单表单提交成功。
         response = self.client.post(reverse("helpdesk:home"), post_data, follow=True)
         self.assertContains(response, test_file.name)
 
-        # Ensure attachment is available with correct content
+        # 确认附件可访问且内容正确。
         att = models.FollowUpAttachment.objects.get(
             followup__ticket=response.context["ticket"]
         )
@@ -78,11 +78,11 @@ class AttachmentIntegrationTests(TestCase):
             }
         )
 
-        # Ensure ticket form submits with attachment successfully
+        # 确认带附件的工单表单提交成功。
         response = self.client.post(reverse("helpdesk:home"), post_data, follow=True)
         self.assertContains(response, test_file.name)
 
-        # Ensure attachment is available with correct content
+        # 确认附件可访问且内容正确。
         att = models.FollowUpAttachment.objects.get(
             followup__ticket=response.context["ticket"]
         )
@@ -107,7 +107,9 @@ class AttachmentIntegrationStaffTests(TestCase):
         }
 
     def loginUser(self, is_staff=True):
-        """Create a staff user and login"""
+        """
+        创建工作人员账号并登录。
+        """
         User = get_user_model()
         self.user = User.objects.create(
             username="User_1",
@@ -127,7 +129,7 @@ class AttachmentIntegrationStaffTests(TestCase):
             "attachment": test_file,
             **self.default_update_post_data,
         }
-        # Ensure ticket form submits with attachment successfully
+        # 确认带附件的工单表单提交成功。
         self.client.post(
             reverse(
                 "helpdesk:update",
@@ -136,7 +138,7 @@ class AttachmentIntegrationStaffTests(TestCase):
             post_data,
             follow=True,
         )
-        # Ensure attachment is available with correct content
+        # 确认附件可访问且内容正确。
         att = models.FollowUpAttachment.objects.get(followup__ticket=self.ticket)
         with open(os.path.join(MEDIA_DIR, att.file.name)) as file_on_disk:
             disk_content = file_on_disk.read()
@@ -155,7 +157,7 @@ class AttachmentIntegrationStaffTests(TestCase):
             "attachment": test_file,
             **self.default_update_post_data,
         }
-        # Ensure ticket form submits with attachment successfully
+        # 确认带附件的工单表单提交成功。
         response = self.client.post(
             reverse(
                 "helpdesk:update",
@@ -169,7 +171,7 @@ class AttachmentIntegrationStaffTests(TestCase):
             file_extension in error_msg,
             "Response indicates there were no errors attaching illegal file extension",
         )
-        # Ensure attachment is not uploaded
+        # 确认附件没有上传。
         has_att = models.FollowUpAttachment.objects.filter(
             followup__ticket=self.ticket
         ).exists()
@@ -196,7 +198,9 @@ class AttachmentUnitTests(TestCase):
     def test_unicode_attachment_filename(
         self, mock_att_save, mock_queue_save, mock_ticket_save, mock_follow_up_save
     ):
-        """check utf-8 data is parsed correctly"""
+        """
+        检查 UTF-8 数据是否正确解析。
+        """
         filename, _fileobj = lib.process_attachments(self.follow_up, [self.test_file])[
             0
         ]
@@ -212,7 +216,9 @@ class AttachmentUnitTests(TestCase):
     def test_autofill(
         self, mock_att_save, mock_queue_save, mock_ticket_save, mock_follow_up_save
     ):
-        """check utf-8 data is parsed correctly"""
+        """
+        检查 UTF-8 数据是否正确解析。
+        """
         obj = models.FollowUpAttachment.objects.create(
             followup=self.follow_up, file=self.test_file
         )
@@ -224,7 +230,9 @@ class AttachmentUnitTests(TestCase):
     def test_kbi_attachment(
         self, mock_att_save, mock_queue_save, mock_ticket_save, mock_follow_up_save
     ):
-        """check utf-8 data is parsed correctly"""
+        """
+        检查 UTF-8 数据是否正确解析。
+        """
 
         kbcategory = models.KBCategory.objects.create(
             title="Title", slug="slug", description="Description"
@@ -244,12 +252,13 @@ class AttachmentUnitTests(TestCase):
     def test_unicode_filename_to_filesystem(
         self, mock_att_save, mock_queue_save, mock_ticket_save, mock_follow_up_save
     ):
-        """don't mock saving to filesystem to test file renames caused by storage layer"""
+        """
+        不模拟文件系统保存，以测试存储层引起的文件重命名。
+        """
         _filename, _fileobj = lib.process_attachments(self.follow_up, [self.test_file])[
             0
         ]
-        # Attachment object was zeroth positional arg (i.e. self) of att.save
-        # call
+        # Attachment 对象是 att.save 调用的第零个位置参数，即 self。
         attachment_obj = mock_att_save.return_value
 
         mock_att_save.assert_called_once_with(attachment_obj)

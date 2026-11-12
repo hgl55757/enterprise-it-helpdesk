@@ -1,5 +1,5 @@
 {% load i18n humanize %}
-<!-- DataTables Example -->
+<!-- DataTables 数据表。 -->
 <div class="card mb-3" id="ticket-table-{{ page_var }}">
     <div class="card-header">
         <i class="fas fa-table"></i>
@@ -108,10 +108,10 @@
                 </tbody>
             </table>
         </div>
-        <!-- /.table-responsive -->
+        <!-- table-responsive 容器结束。 -->
         {% if ticket_list.has_other_pages %}
             <ul class="pagination">
-                <!-- if we aren't on page one, go back to start and go back one controls -->
+                <!-- 不在第一页时，显示首页和上一页按钮。 -->
                 {% if ticket_list.has_previous %}
                     <li><a href="?{{ page_var }}=1{% if current_sort and sort_param %}&{{ sort_param }}={{ current_sort }}{% endif %}#ticket-table-{{ page_var }}">&laquo;&laquo;</a></li>
                     <li><a href="?{{ page_var }}={{ ticket_list.previous_page_number }}{% if current_sort and sort_param %}&{{ sort_param }}={{ current_sort }}{% endif %}#ticket-table-{{ page_var }}">&laquo;</a></li>
@@ -119,7 +119,7 @@
                     <li class="disabled"><span>&laquo;&laquo;</span></li>
                     <li class="disabled"><span>&laquo;</span></li>
                 {% endif %}
-                <!-- other pages, set thresh to the number to show before and after active -->
+                <!-- 其他页码按钮：thresh 控制当前页前后显示的数量。 -->
                 {% with 5 as thresh %}
                     {% for i in ticket_list.paginator.page_range %}
                         {% if ticket_list.number == i %}
@@ -129,7 +129,7 @@
                         {% endif %}
                     {% endfor %}
                 {% endwith %}
-                <!-- if we aren't on the last page, go forward one and go to end controls -->
+                <!-- 不在最后一页时，显示下一页和末页按钮。 -->
                 {% if ticket_list.has_next %}
                     <li><a href="?{{ page_var }}={{ ticket_list.next_page_number }}{% if current_sort and sort_param %}&{{ sort_param }}={{ current_sort }}{% endif %}#ticket-table-{{ page_var }}">&raquo;</a></li>
                     <li><a href="?{{ page_var }}={{ ticket_list.paginator.num_pages }}{% if current_sort and sort_param %}&{{ sort_param }}={{ current_sort }}{% endif %}#ticket-table-{{ page_var }}">&raquo;&raquo;</a></li>

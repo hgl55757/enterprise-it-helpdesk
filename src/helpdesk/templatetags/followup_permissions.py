@@ -1,10 +1,5 @@
 """
-django-helpdesk - A Django powered ticket tracker for small enterprise.
-
-Which actions a given user may take on a given follow-up. Kept here rather
-than spelled out in the template so the menu and its entries agree on who
-gets to see what.
-templatetags/followup_permissions.py
+django-helpdesk 模板权限辅助函数：判断用户可对处理记录执行哪些操作。集中在此实现，保证菜单及各菜单项的可见性规则一致。
 """
 
 from django.template import Library
@@ -16,11 +11,8 @@ register = Library()
 
 @register.filter(name="can_edit_followup")
 def can_edit_followup(followup, user):
-    """Whether ``user`` may edit ``followup``.
-
-    A follow-up with no author was not written by a staff member -- it was
-    received by e-mail, submitted from the public form or raised by the
-    helpdesk itself -- and editing those is not offered to anyone.
+    """
+    判断 user 能否编辑 followup。没有作者的记录来自邮件、公开表单或系统生成，并非工作人员编写，因此不向任何人提供编辑入口。
     """
     if not helpdesk_settings.HELPDESK_SHOW_EDIT_BUTTON_FOLLOW_UP:
         return False
@@ -31,7 +23,9 @@ def can_edit_followup(followup, user):
 
 @register.filter(name="can_delete_followup")
 def can_delete_followup(followup, user):
-    """Whether ``user`` may delete ``followup``."""
+    """
+    判断 user 能否删除 followup。
+    """
     return bool(
         helpdesk_settings.HELPDESK_SHOW_DELETE_BUTTON_SUPERUSER_FOLLOW_UP
         and user.is_superuser

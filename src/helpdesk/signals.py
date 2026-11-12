@@ -1,7 +1,7 @@
 import django.dispatch
 
-# create a signal for *TicketForm
+# 为各类 TicketForm 创建信号。
 new_ticket_done = django.dispatch.Signal()
 
-# create a signal for ticket_update view
+# 为工单更新视图创建信号。
 update_ticket_done = django.dispatch.Signal()

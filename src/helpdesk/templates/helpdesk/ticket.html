@@ -34,7 +34,7 @@
   {% else %}
     {% with respond_layout=request.user.usersettings_helpdesk.ticket_respond_layout|default:"tabs" %}
       {% if respond_layout != "top" and respond_layout != "bottom" %}
-        {# Nav Tabs #}
+        {# 导航选项卡。 #}
         <div class="card">
           <div class="card-header bg-body-tertiary pb-0 d-flex align-items-center">
             <ul class="nav nav-underline" id="ticketTab" role="tablist">
@@ -66,14 +66,14 @@
           <div class="card-body px-0">
             <div class="tab-content" id="myTabContent">
               {% if followups %}
-                {# Followup Pane #}
+                {# 处理记录面板。 #}
                 <div class="tab-pane fade show active"
                      id="followup-tab-pane"
                      role="tabpanel"
                      aria-labelledby="followup-tab"
                      tabindex="0">{% include "helpdesk/include/ticket_followup_list.html" %}</div>
               {% endif %}
-              {# Respond Pane #}
+              {# 回复面板。 #}
               <div class="tab-pane fade"
                    id="respond-tab-pane"
                    role="tabpanel"
@@ -159,7 +159,7 @@
         }
       });
 
-      // Preset name of checklist when a template is selected
+      // 选择模板时预填检查清单名称。
       $('#id_checklist_template').on('change', function() {
         const nameField = $('#id_name')
         const selectedTemplate = $(this).children(':selected')
@@ -195,8 +195,8 @@
         $('#followup-sort-toggle-label').text(label);
       });
       {% if helpdesk_settings.HELPDESK_ENABLE_ATTACHMENTS %}
-      // lists for file input change events, then updates the associated text label
-      // with the file name selected
+      // 监听文件输入框变更，并更新关联的文字标签，
+      // 显示所选文件名。
       $('.add_file_fields_wrap').on('fileselect', ':file', function(event, numFiles, label, browseButtonNum) {});
 
       var x = 0;
@@ -450,9 +450,9 @@
       {% endif %}
     });
     {% if helpdesk_settings.HELPDESK_ENABLE_ATTACHMENTS %}
-    // this function listens for changes on any file input, and
-    // emits the appropriate event to update the input's text.
-    // Needed to have properly styled file input buttons! (this really shouldn't be this hard...)
+    // 监听任意文件输入框的变化，
+    // 触发事件更新输入框显示文字。
+    // 用于让文件选择按钮正确应用样式。
     $(document).on('change', ':file', function() {
       var input = $(this),
         inputWidgetNum = $(this).attr('id').split("file")[1],

@@ -11,8 +11,7 @@ from tests.helpers import get_staff_user
 
 class KBVoteViewTests(TestCase):
     """
-    Test suite for the kb vote view where a user upvotes/downvotes
-    a knowledge base answer.
+    知识库投票视图测试，用户可对答案投赞成票或反对票。
     """
 
     @classmethod
@@ -47,72 +46,70 @@ class KBVoteViewTests(TestCase):
         self.assertEqual(match.kwargs["vote"], "down")
 
     def test_only_accepts_post(self):
-        # Act: Try get
+        # 操作：尝试 GET 请求。
         r = self.client.get(self.upvote_url)
         self.assertEqual(r.status_code, HTTPStatus.METHOD_NOT_ALLOWED)
 
     def test_anonymous_user_cannot_cast_a_vote(self):
-        # Arrange
+        # 准备测试数据。
         redirect_url = f"{resolve_url(settings.LOGIN_URL)}?next={self.upvote_url}"
 
-        # Act: cast a vote w/o logging in
+        # 操作：未登录时投票。
         r = self.client.post(self.upvote_url)
 
-        # Assert
+        # 检查结果。
         self.assertEqual(r.status_code, HTTPStatus.FOUND)
         self.assertRedirects(r, redirect_url)
 
     def test_never_upvoted_now_wants_to_upvote(self):
-        # Arrange: staff user logs in
+        # 准备：工作人员登录。
         self.client.force_login(self.user)
-        # Make sure no votes are registered
+        # 确认没有已登记的投票。
         self.assertEqual(self.kbitem.recommendations, 0)
         self.assertEqual(self.kbitem.votes, 0)
         self.assertFalse(self.kbitem.voted_by.contains(self.user))
 
-        # Act: staff user casts an upvote
+        # 操作：工作人员投赞成票。
         r = self.client.post(self.upvote_url, follow=True)
         self.kbitem.refresh_from_db()
 
-        # Assert
-        # User is redirected
+        # 断言：用户被重定向。
         self.assertEqual(r.status_code, HTTPStatus.OK)
         self.assertRedirects(r, self.kbitem.get_absolute_url())
         self.assertContains(r, "1 of 1 people found this answer useful")
 
-        # Upvote successfully registered
+        # 赞成票登记成功。
         self.assertEqual(self.kbitem.recommendations, 1)
         self.assertEqual(self.kbitem.votes, 1)
         self.assertTrue(self.kbitem.voted_by.contains(self.user))
         self.assertFalse(self.kbitem.downvoted_by.contains(self.user))
 
     def test_never_downvoted_now_wants_to_downvote(self):
-        # Arrange: staff user logs in
+        # 准备：工作人员登录。
         self.client.force_login(self.user)
-        # Make sure no votes are registered
+        # 确认没有已登记的投票。
         self.assertEqual(self.kbitem.recommendations, 0)
         self.assertEqual(self.kbitem.votes, 0)
         self.assertFalse(self.kbitem.downvoted_by.contains(self.user))
 
-        # Act: staff user casts an downvote
+        # 操作：工作人员投反对票。
         r = self.client.post(self.downvote_url, follow=True)
         self.kbitem.refresh_from_db()
 
-        # Assert
-        # User is redirected
+        # 断言：用户被重定向。
         self.assertEqual(r.status_code, HTTPStatus.OK)
         self.assertRedirects(r, self.kbitem.get_absolute_url())
         self.assertContains(r, "0 of 1 people found this answer useful")
 
-        # Downvote successfully registered
+        # 反对票登记成功。
         self.assertEqual(self.kbitem.recommendations, 0)
-        self.assertEqual(self.kbitem.votes, 1)  # vote still registered
+        self.assertEqual(self.kbitem.votes, 1)  # 投票仍被记录。
 
         self.assertTrue(self.kbitem.downvoted_by.contains(self.user))
         self.assertFalse(self.kbitem.voted_by.contains(self.user))
 
     def test_upvoted_earlier_now_wants_to_downvote(self):
-        # Arrange: Simulate an upvote
+        # 准备：模拟已有赞成票。
         obj = self.kbitem
         obj.recommendations += 1
         obj.votes += 1
@@ -121,16 +118,15 @@ class KBVoteViewTests(TestCase):
 
         self.client.force_login(self.user)
 
-        # Act: Users casts a downvote
+        # 操作：用户改投反对票。
         r = self.client.post(self.downvote_url, follow=True)
         self.kbitem.refresh_from_db()
 
-        # Assert
-        # User is redirected
+        # 断言：用户被重定向。
         self.assertEqual(r.status_code, HTTPStatus.OK)
         self.assertRedirects(r, self.kbitem.get_absolute_url())
 
-        # Downvote successfully registered
+        # 反对票登记成功。
         self.assertEqual(self.kbitem.recommendations, 0)
         self.assertEqual(self.kbitem.votes, 1)
 
@@ -138,7 +134,7 @@ class KBVoteViewTests(TestCase):
         self.assertFalse(self.kbitem.voted_by.contains(self.user))
 
     def test_downvoted_earlier_now_wants_to_upvote(self):
-        # Arrange: Simulate an downvote
+        # 准备：模拟已有反对票。
         obj = self.kbitem
         obj.recommendations -= 1
         obj.votes += 1
@@ -147,16 +143,15 @@ class KBVoteViewTests(TestCase):
 
         self.client.force_login(self.user)
 
-        # Act: Users casts an upvote
+        # 操作：用户改投赞成票。
         r = self.client.post(self.upvote_url, follow=True)
         self.kbitem.refresh_from_db()
 
-        # Assert
-        # User is redirected
+        # 断言：用户被重定向。
         self.assertEqual(r.status_code, HTTPStatus.OK)
         self.assertRedirects(r, self.kbitem.get_absolute_url())
 
-        # Upvote successfully registered
+        # 赞成票登记成功。
         self.assertEqual(self.kbitem.recommendations, 0)
         self.assertEqual(self.kbitem.votes, 1)
 

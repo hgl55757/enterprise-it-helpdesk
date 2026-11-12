@@ -1,6 +1,6 @@
 {% load i18n helpdesk_staff %}
 
-{# Sidebar #}
+{# 侧边栏。 #}
 <ul class="sidebar navbar-nav text-body-secondary">
   {% if helpdesk_settings.HELPDESK_NAVIGATION_ENABLED and user.is_authenticated or user|is_helpdesk_staff %}
     <li class="nav-item{% if 'dashboard' in request.path %} active{% endif %}">
@@ -83,7 +83,7 @@
       </li>
     {% endif %}
   {% else %}
-    {# Public menu #}
+    {# 公开端菜单。 #}
     <li class="nav-item{% if request.path == "/" %} active{% endif %}">
       <a class="nav-link" href="{% url 'helpdesk:home' %}">
         <i class="fas fa-fw fa-home"></i>

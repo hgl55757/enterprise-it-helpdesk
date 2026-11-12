@@ -1,10 +1,7 @@
 """
-django-helpdesk - A Django powered ticket tracker for small enterprise.
+django-helpdesk 路由定义：将网址映射到视图，使用命名路由便于后续生成链接。
 
 (c) Copyright 2008 Jutda. All Rights Reserved. See LICENSE for details.
-
-urls.py - Mapping of URL's to our various views. Note we always used NAMED
-          views for simplicity in linking later on.
 """
 
 from django.contrib.auth.decorators import login_required
@@ -36,10 +33,9 @@ from helpdesk.views.auth import (
 if helpdesk_settings.HELPDESK_KB_ENABLED:
     from helpdesk.views import kb
 
-# Importing the module is the side effect: that is what registers the
-# @shared_task it defines, for projects that do not rely on Celery's own
-# autodiscover_tasks(). Celery is an optional extra, so its absence is not an
-# error, there is simply no task to register.
+# 导入模块本身会注册其中的 @shared_task，供不依赖 Celery 自动发现的项目使用。
+# autodiscover_tasks()。Celery 是可选依赖，缺少它不会造成
+# 缺少可选 Celery 依赖不算错误，只是没有任务可注册。
 try:
     import helpdesk.tasks  # NOQA
 except ImportError:
@@ -181,7 +177,7 @@ if helpdesk_settings.HELPDESK_UI_ENABLED:
             name="submit_iframe",
         ),
         path(
-            "tickets/success_iframe/",  # Ticket was submitted successfully
+            "tickets/success_iframe/",  # 工单提交成功。
             protect_view(public.SuccessIframeView.as_view()),
             name="success_iframe",
         ),

@@ -1,4 +1,6 @@
-"""Copy follow-up content without duplicating ticket history or work logs."""
+"""
+复制处理记录内容，但不重复复制工单历史和工时记录。
+"""
 
 from pathlib import PurePath
 
@@ -9,7 +11,9 @@ from helpdesk.models import FollowUp, FollowUpAttachment
 
 
 def copy_followup(source, ticket, user, *, title, comment, public):
-    """The caller must authorize access to both source and destination tickets."""
+    """
+    调用者必须校验源工单与目标工单的访问权限。
+    """
     saved_files = []
     try:
         with transaction.atomic():
@@ -25,8 +29,7 @@ def copy_followup(source, ticket, user, *, title, comment, public):
                 public=public,
                 email_recipients=[],
             )
-            # Saving a follow-up may calculate work time automatically. Copying
-            # existing content is not additional work to bill to this ticket.
+            # 保存处理记录可能自动计算工时；复制已有内容不算在此工单上新增的工作量。
             FollowUp.objects.filter(pk=copied.pk).update(time_spent=None)
             copied.time_spent = None
             for attachment in source.followupattachment_set.all():
@@ -44,7 +47,7 @@ def copy_followup(source, ticket, user, *, title, comment, public):
                 duplicate.save()
             return copied
     except Exception:
-        # Storage writes are not rolled back by the database transaction.
+        # 数据库事务回滚不会撤销已写入文件存储的内容。
         for storage, name in saved_files:
             storage.delete(name)
         raise

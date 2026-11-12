@@ -1,8 +1,5 @@
-"""Staff-only custom fields stay out of everything the submitter can see.
-
-The public ticket view and `/api/user_tickets/` both serve the submitter, so
-neither may show the value of a custom field marked `staff_only`, nor the
-history of its changes. Staff keep seeing everything.
+"""
+工作人员专用自定义字段不得进入提交人可见内容。公开详情和 /api/user_tickets/ 均不能显示 staff_only 字段值及其变更历史，工作人员仍可查看全部。
 """
 
 from django.contrib.auth import get_user_model

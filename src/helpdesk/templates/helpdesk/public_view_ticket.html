@@ -7,7 +7,7 @@
 {% endblock helpdesk_title %}
 
 {% block helpdesk_body %}
-  {# Heading & description #}
+  {# 标题和描述。 #}
   <span class="badge bg-danger-subtle text-danger-emphasis border border-danger-subtle">{{ ticket.get_status }}</span>
   <h2 class="mb-3">{{ ticket.title }}</h2>
   <p class="bg-body-tertiary rounded p-3">{{ ticket.description|force_escape|urlizetrunc:50|linebreaksbr }}</p>
@@ -24,7 +24,7 @@
       </p>
     </div>
   {% endif %}
-  {# Ticket details #}
+  {# 工单详情。 #}
   <div class="row row-cols-1 row-cols-sm-2 row-cols-md-3 row-cols-lg-4 g-3">
     <div class="col">
       <small class="text-uppercase text-body-secondary">{% translate "Submitted On" %}</small>
@@ -106,7 +106,7 @@
       {% endfor %}
     </ul>
   {% endif %}
-  {# Public comment / resolution form #}
+  {# 公开评论或解决方案确认表单。 #}
   <form method="post" action="{% url 'helpdesk:update' ticket.id %}" enctype='multipart/form-data'>
     {% csrf_token %}
     <input type="hidden" name="key" value="{{ key }}" />
@@ -143,7 +143,7 @@
     {% if ticket.status == 1 %}
       <input type="hidden" name="new_status" value="{{ ticket.status }}" />
     {% else %}
-      {# ticket status radio buttons #}
+      {# 工单状态单选按钮。 #}
       <div class="mb-3">
         {% for status_choice in ticket.get_allowed_status_flow %}
           <div class="form-check">
@@ -198,8 +198,8 @@
           $("#ShowFileUploadPara").hide();
         });
 
-        // lists for file input change events, then updates the associated text label
-        // with the file name selected
+        // 监听文件输入框变更，并更新关联的文字标签，
+        // 显示所选文件名。
         $('.add_file_fields_wrap').on('fileselect', ':file', function(event, numFiles, label, browseButtonNum) {
           $("#selectedfilename" + browseButtonNum).html(label);
         });
@@ -215,9 +215,9 @@
         });
       });
 
-      // this function listens for changes on any file input, and
-      // emits the appropriate event to update the input's text.
-      // Needed to have properly styled file input buttons! (this really shouldn't be this hard...)
+      // 监听任意文件输入框的变化，
+      // 触发事件更新输入框显示文字。
+      // 用于让文件选择按钮正确应用样式。
       $(document).on('change', ':file', function() {
         var input = $(this),
           inputWidgetNum = $(this).attr('id').split("file")[1],

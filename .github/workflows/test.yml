@@ -5,10 +5,10 @@ on:
   push:
     branches:
       - main
-      # Maintenance lines, 2.4.x and whatever follows. A push to one of these is
-      # a release candidate and deserves the same matrix as main, and it is the
-      # only chance it gets: these branches never reach main through a pull
-      # request, so nothing else would ever run the tests on them.
+      # 维护分支包括 2.4.x 及后续维护系列。
+      # 推送至这些分支即作为候选发布，应使用与 main 相同的测试矩阵。
+      # 它们不会通过拉取请求合并到 main，
+      # 因此若此处不测试，就没有其他流程覆盖它们。
       - "*.x"
 
 concurrency:
@@ -20,13 +20,13 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        # limit number of matrices by applying sensible combinations
-        # Django 6 only supports Python 3.12+
+        # 通过合理版本组合限制矩阵规模。
+        # Django 6 仅支持 Python 3.12 及以上。
         include:
-          # Explicitly include Python 3.11 only with Django 5.2
+          # 显式添加 Python 3.11 与 Django 5.2 的组合。
           - python-version: "3.11"
             django-version: "5.2"
-        # Define the general matrix for Python with Django
+        # 定义 Python 与 Django 的通用测试矩阵。
         python-version: ["3.12", "3.13", "3.14", "3.15"]
         django-version: ["6.0", "6.1"]
     steps:
@@ -63,13 +63,13 @@ jobs:
 
       - name: Run tests
         run: |
-          # Resolve Django together with the packages that constrain it, rather
-          # than layering `--with django~=X` over an environment that was
-          # resolved against the newest Django. That layering silently produces
-          # combinations the resolver would reject: DRF 3.18 requires Django
-          # >= 5.2, so the 4.2 leg ended up running DRF 3.18 against Django 4.2
-          # and failing at runtime instead of at resolution time.
-          # `uv run --no-sync` is required, otherwise it re-syncs and undoes this.
+          # 将 Django 与对其版本有限制的包一起解析依赖，
+          # 而不是在按最新 Django 解析的环境上叠加 --with django~=X。
+          # 后者会静默形成依赖解析器原本拒绝的组合。
+          # 例如 DRF 3.18 要求 Django
+          # 至少为 5.2；此前 4.2 任务却同时运行 DRF 3.18，
+          # 使错误在运行期而非解析依赖时暴露。
+          # 必须使用 uv run --no-sync，否则重新同步会撤销此环境配置。
           uv pip install "django~=${{ matrix.django-version }}" djangorestframework
           cd ${GITHUB_WORKSPACE} && uv run --no-sync coverage run quicktest.py
 

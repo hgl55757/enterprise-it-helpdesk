@@ -51,19 +51,19 @@
                 <style>
                     #id_comment { width: 100%; min-height: 400px; resize: vertical; box-sizing: border-box; }
                 </style>
-                <dt><label for="id_public">Public:</label></dt>
+                <dt><label for="id_public">{% translate "Public" %}:</label></dt>
                 <dd>{{ form.public }}</dd>
-                    <p>Public tickets are viewable by the submitter and all staff, but non-public tickets can only be seen by staff.</p>
-                <dt><label for="id_new_status">New Status:</label></dt>
+                    <p>{% translate "Public records can be seen by the submitter and authorized staff. Private records are visible only to authorized staff." %}</p>
+                <dt><label for="id_new_status">{% translate "Recorded status" %}:</label></dt>
                 <dd>{{ form.new_status }}</dd>
-                    <p>If the status was changed, what was it changed to?</p>
+                    <p>{% translate "This edits the status recorded in this historical entry only. To change the ticket current status, return to the ticket and use the Respond tab." %}</p>
                 {% if helpdesk_settings.HELPDESK_ENABLE_TIME_SPENT_ON_TICKET %}
-                <dt><label for="id_time_spent">Time spent:</label></dt>
+                <dt><label for="id_time_spent">{% translate "Time spent" %}:</label></dt>
                 <dd>{{ form.time_spent }}</dd>
                 {% endif %}
             </dl>
             </fieldset>
-            <p><input class="btn btn-primary btn-sm" type="submit" value="Submit"></p>{% csrf_token %}
+            <p><input class="btn btn-primary btn-sm" type="submit" value="{% translate 'Save changes' %}"></p>{% csrf_token %}
         </form>
     </div>
 </div>

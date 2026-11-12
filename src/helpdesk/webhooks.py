@@ -15,14 +15,14 @@ def notify_followup_webhooks(followup):
     if not urls:
         return
 
-    # Serialize the ticket associated with the followup
+    # 序列化处理记录关联的工单。
     from .serializers import TicketSerializer
 
     ticket = followup.ticket
     ticket.set_custom_field_values()
     serialized_ticket = TicketSerializer(ticket).data
 
-    # Prepare the data to send
+    # 准备待发送的数据。
     data = {
         "ticket": serialized_ticket,
         "queue_slug": ticket.queue.slug,
@@ -36,7 +36,7 @@ def notify_followup_webhooks(followup):
             logger.error("Timeout while sending followup webhook to %s", url)
 
 
-# listener is loaded via app.py HelpdeskConfig.ready()
+# 监听器通过 apps.py 中的 HelpdeskConfig.ready() 加载。
 @receiver(update_ticket_done)
 def notify_followup_webhooks_receiver(sender, followup, **kwargs):
     notify_followup_webhooks(followup)
@@ -46,13 +46,13 @@ def send_new_ticket_webhook(ticket):
     urls = settings.HELPDESK_GET_NEW_TICKET_WEBHOOK_URLS()
     if not urls:
         return
-    # Serialize the ticket
+    # 序列化工单。
     from .serializers import TicketSerializer
 
     ticket.set_custom_field_values()
     serialized_ticket = TicketSerializer(ticket).data
 
-    # Prepare the data to send
+    # 准备待发送的数据。
     data = {"ticket": serialized_ticket, "queue_slug": ticket.queue.slug}
 
     for url in urls:
@@ -62,7 +62,7 @@ def send_new_ticket_webhook(ticket):
             logger.error("Timeout while sending new ticket webhook to %s", url)
 
 
-# listener is loaded via app.py HelpdeskConfig.ready()
+# 监听器通过 apps.py 中的 HelpdeskConfig.ready() 加载。
 @receiver(new_ticket_done)
 def send_new_ticket_webhook_receiver(sender, ticket, **kwargs):
     send_new_ticket_webhook(ticket)

@@ -1,11 +1,11 @@
 #!/bin/bash
 
 
-# don't forget to add this script to the /etc/crontab:
+# 记得将此脚本加入 /etc/crontab。
 #
 # */1 * * * * username /home/username/django/project/poll_helpdesk_email_queues.sh >> /tmp/foo.log 2>&1 
 
-# set your django and project paths here
+# 在此设置 Django 和项目路径。
 PATHTODJANGO="/home/username/django/libraries/lib/python"
 PATHTOPROJECT="/home/username/django/project/"
 

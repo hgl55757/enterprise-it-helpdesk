@@ -19,7 +19,7 @@
 
 {% block helpdesk_body %}
   <div class="container-fluid">
-    {# Page hero #}
+    {# 页面主展示区域。 #}
     <div class="px-4 py-5 my-5 text-center">
       <svg class="display-1 mb-5 hero" width="84" height="84" fill="currentColor" aria-hidden="true">
         <use width="1em" height="1em" xlink:href="{% static 'helpdesk/icons/icons.svg' %}#info-circle-fill" />
@@ -38,7 +38,7 @@
       </div>
     </div>
     <div class="container">
-      {# KB category cards #}
+      {# 知识库分类卡片。 #}
       {% if kb_categories %}
         <h2 class="text-center mb-4">{% translate "Explore" %}</h2>
         <div class="row row-cols-1 row-cols-md-3 g-3">

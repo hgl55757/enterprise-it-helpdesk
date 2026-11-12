@@ -1,15 +1,6 @@
 """
-scripts/create_queue_permissions.py -
-    Create automatically permissions for all Queues.
-
-    This is rarely needed. However, one use case is the scenario where the
-    slugs of the Queues have been changed, and thus the Permission should be
-    recreated according to the new slugs.
-
-    No cleanup of permissions is performed.
-
-    It should be safe to call this script multiple times or with partial
-    existing permissions.
+scripts/create_queue_permissions.py：为服务队列自动创建权限。
+通常无需执行；队列 slug 改变后，可按新 slug 重建权限。不清理旧权限，支持重复调用，也支持部分权限已存在的情况。
 """
 
 from django.contrib.auth.models import Permission
@@ -46,7 +37,7 @@ class Command(BaseCommand):
         else:
             queues = Queue.objects.all()
 
-        # Create permissions for the queues, which may be all or not
+        # 为选定队列创建权限，可能只包含部分队列。
         for q in queues:
             self.stdout.write(f"Preparing Queue {q} [{q.slug}]")
 

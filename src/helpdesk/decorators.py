@@ -10,9 +10,7 @@ from helpdesk import settings as helpdesk_settings
 
 def check_staff_status(check_staff=False):
     """
-    Somewhat ridiculous currying to check user permissions without using lambdas.
-    The function most only take one User parameter at the end for use with
-    the Django function user_passes_test.
+    通过嵌套函数分步绑定权限条件，不使用 lambda。最终检查函数仅接收一个 User 参数，以供 Django 的 user_passes_test 调用。
     """
 
     def check_superuser_status(check_superuser):
@@ -31,10 +29,10 @@ def check_staff_status(check_staff=False):
 
 
 if callable(helpdesk_settings.HELPDESK_ALLOW_NON_STAFF_TICKET_UPDATE):
-    # apply a custom user validation condition
+    # 使用自定义用户校验条件。
     is_helpdesk_staff = helpdesk_settings.HELPDESK_ALLOW_NON_STAFF_TICKET_UPDATE
 elif helpdesk_settings.HELPDESK_ALLOW_NON_STAFF_TICKET_UPDATE:
-    # treat 'normal' users like 'staff'
+    # 将普通用户按工作人员资格处理。
     is_helpdesk_staff = check_staff_status(False)(False)
 else:
     is_helpdesk_staff = check_staff_status(True)(False)
@@ -45,8 +43,7 @@ helpdesk_superuser_required = user_passes_test(check_staff_status(False)(True))
 
 def protect_view(view_func):
     """
-    Decorator for protecting the views checking user, redirecting
-    to the log-in page if necessary or returning 404 status code
+    保护视图的装饰器：检查用户，必要时重定向到登录页或返回 404。
     """
 
     @wraps(view_func)
@@ -70,8 +67,7 @@ def protect_view(view_func):
 
 def staff_member_required(view_func):
     """
-    Decorator for staff member the views checking user, redirecting
-    to the log-in page if necessary or returning 403
+    工作人员权限装饰器：检查用户，必要时重定向到登录页或返回 403。
     """
 
     @wraps(view_func)
@@ -92,8 +88,7 @@ def staff_member_required(view_func):
 
 def superuser_required(view_func):
     """
-    Decorator for superuser member the views checking user, redirecting
-    to the log-in page if necessary or returning 403
+    超级用户权限装饰器：检查用户，必要时重定向到登录页或返回 403。
     """
 
     @wraps(view_func)

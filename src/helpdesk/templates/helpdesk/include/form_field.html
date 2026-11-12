@@ -1,13 +1,6 @@
 {% load bootstrap5_form %}
 
-{% comment %}
-  One form field, in Bootstrap 5 markup. Widget classes are set in Python by
-  bootstrap5_form.apply_classes, so this template only lays fields out.
-
-  Errors use `invalid-feedback d-block` rather than plain `invalid-feedback`,
-  because the latter is only revealed by a sibling `.is-invalid` and that
-  relationship does not hold for the choice groups below.
-{% endcomment %}
+{% comment %} 单个表单字段的 Bootstrap 5 布局。控件样式由 Python 的 bootstrap5_form.apply_classes 设置，此模板只负责布局。错误使用 invalid-feedback d-block，避免仅依赖相邻 is-invalid；下方选项组不满足该相邻关系。 {% endcomment %}
 {% if field|is_checkbox %}
   <div class="mb-3 form-check">
     {{ field }}

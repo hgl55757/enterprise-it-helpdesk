@@ -10,7 +10,7 @@
   {% if number_tickets == 0 %}
     <p>{% translate "You haven't created any tickets yet, so you cannot run any reports." %}</p>
   {% else %}
-    {# Page header row #}
+    {# 页眉行。 #}
     <div class="row align-items-center mx-2 g-3 mb-3">
       <div class="col">
         <p class="text-uppercase mb-0 text-body-secondary small">{% translate "Overview" %}</p>
@@ -95,7 +95,7 @@
         </div>
       </div>
     </div>
-    {# Top header stats #}
+    {# 顶部汇总统计。 #}
     <div class="row row-cols-1 row-cols-lg-4 g-3 mb-3 mx-2">
       <div class="col">
         <div class="card card-body h-100">
@@ -125,7 +125,7 @@
         </div>
       {% endfor %}
     </div>
-    {# Kpi stats #}
+    {# KPI 指标统计。 #}
     <div class="row row-cols-1 row-cols-lg-4 g-3 mb-3 mx-2">
       <div class="col">
         <div class="card">
@@ -190,7 +190,7 @@
         </div>
       </div>
     </div>
-    {# Queue table #}
+    {# 服务队列表格。 #}
     <div class="row row-cols-1 row-cols-md-2 g-3 mx-2">
       <div class="col">
         <div class="card mb-3">

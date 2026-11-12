@@ -1,7 +1,5 @@
-"""Rendered markdown must reach the page without gaining event handlers.
-
-On Django 6.0 and later urlize no longer breaks this payload, so only a run on
-Django 5.2 fails without the fix.
+"""
+渲染后的 Markdown 不得意外生成事件处理属性。Django 6.0 及以上的 urlize 不再破坏此测试载荷，因此缺少修复时仅 Django 5.2 会暴露回归。
 """
 
 from html.parser import HTMLParser
@@ -12,12 +10,14 @@ from django.urls import reverse
 
 from helpdesk.models import FollowUp, Queue, Ticket
 
-# Turns into an onerror attribute if urlize runs over the rendered HTML.
+# 对已渲染 HTML 再运行 urlize 时，此内容会变成 onerror 属性。
 PAYLOAD = '![x](![y" onerror=alert(document.cookie)//](https://example.com/))'
 
 
 class EventHandlerCollector(HTMLParser):
-    """Collects on* attributes as a browser would parse them."""
+    """
+    按浏览器解析方式收集 on* 事件属性。
+    """
 
     def __init__(self):
         super().__init__()

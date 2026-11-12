@@ -120,7 +120,7 @@ class TicketTest(APITestCase):
         test_user = User.objects.create_user(username="test")
         merge_ticket = Ticket.objects.create(queue=self.queue, title="merge ticket")
 
-        # Generate base64 credentials string
+        # 生成 Base64 编码的认证凭据。
         credentials = f"{username}:{password}"
         base64_credentials = base64.b64encode(
             credentials.encode(HTTP_HEADER_ENCODING)
@@ -148,17 +148,17 @@ class TicketTest(APITestCase):
         created_ticket = Ticket.objects.last()
         self.assertEqual(created_ticket.title, "Title")
         self.assertEqual(created_ticket.description, "Description")
-        # resolution can not be set on creation
+        # 创建时不允许设置解决方案。
         self.assertIsNone(created_ticket.resolution)
         self.assertEqual(created_ticket.assigned_to, test_user)
         self.assertEqual(created_ticket.submitter_email, "test@mail.com")
         self.assertEqual(created_ticket.priority, 1)
-        # on_hold is False on creation
+        # 创建时 on_hold 为 False。
         self.assertFalse(created_ticket.on_hold)
-        # status is always open on creation
+        # 创建时状态始终为待处理。
         self.assertEqual(created_ticket.status, Ticket.OPEN_STATUS)
         self.assertEqual(created_ticket.due_date, self.due_date)
-        # merged_to can not be set on creation
+        # 创建时不允许设置 merged_to。
         self.assertIsNone(created_ticket.merged_to)
 
     def test_edit_api_ticket(self):
@@ -229,13 +229,13 @@ class TicketTest(APITestCase):
         custom_time = "23:59:59"
         custom_datetime = convert_value(timezone.now() - timedelta(days=30))
 
-        # Create custom fields
+        # 创建自定义字段。
         for field_type, field_display in CustomField.DATA_TYPE_CHOICES:
             extra_data = {}
             if field_type in ("varchar", "text"):
                 extra_data["max_length"] = 10
             if field_type == "integer":
-                # Set one field as required to test error if not provided
+                # 将一个字段设为必填，验证缺少时的错误。
                 extra_data["required"] = True
             if field_type == "decimal":
                 extra_data["max_length"] = 7
@@ -252,7 +252,7 @@ class TicketTest(APITestCase):
         staff_user = User.objects.create_user(username="test", is_staff=True)
         self.client.force_authenticate(staff_user)
 
-        # Test creation without providing required field
+        # 测试未提供必填字段的创建请求。
         response = self.client.post(
             "/api/tickets/",
             {
@@ -273,7 +273,7 @@ class TicketTest(APITestCase):
             },
         )
 
-        # Test creation with custom field values
+        # 测试带自定义字段值的创建请求。
         response = self.client.post(
             "/api/tickets/",
             {
@@ -298,9 +298,9 @@ class TicketTest(APITestCase):
             },
         )
         self.assertEqual(response.status_code, HTTP_201_CREATED)
-        # Check all fields with data returned from the response
+        # 核对响应中返回的各字段数据。
         self.maxDiff = None
-        # The date string generated sometimes has a "Z" appended so until they why is figured out...
+        # 生成的日期字符串有时带 Z 后缀，原因尚待确认，此处兼容处理。
         date_suffix_hack = (
             "Z" if response.data["followup_set"][0]["date"].endswith("Z") else ""
         )
@@ -497,11 +497,8 @@ STRICT_PASSWORD_VALIDATORS = [
 
 
 class CreateUserTest(APITestCase):
-    """The account creation endpoint, which two things once let past.
-
-    Staff membership was the only thing asked for, so a staff account without
-    `auth.add_user` created users the admin site would have refused it, and the
-    submitted password never met the validators the deployment configured.
+    """
+    账号创建接口的权限和密码校验测试。过去仅检查工作人员身份，缺少 auth.add_user 的工作人员也能创建账号，且密码未经过部署配置的验证器。
     """
 
     payload: ClassVar[dict] = {

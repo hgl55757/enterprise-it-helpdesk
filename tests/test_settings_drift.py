@@ -1,19 +1,5 @@
-"""Guards against drift between the places django-helpdesk settings live.
-
-The settings surface is spread across ``src/helpdesk``, two example
-configurations and the documentation, and until now nothing tied those together.
-``HELPDESK_PUBLIC_ENABLED`` sat in both configuration files and in the standalone
-documentation, described as the switch that enables the public portal, while no
-code in the package ever read it. See #1416.
-
-These checks are static analysis over files that are already in the repository.
-They cost nothing at runtime and fail as soon as a name is orphaned again. They
-are tripwires rather than proofs: a name mentioned only in a comment counts as
-used, which is the right trade for a check meant to catch whole settings falling
-out of use.
-
-They need the repository layout, so they skip when django-helpdesk is being
-tested from an installed distribution rather than from a checkout.
+"""
+静态检查源码、两份示例配置及文档中的设置名称是否一致。HELPDESK_PUBLIC_ENABLED 曾存在于配置和文档却从未被代码读取，参见 #1416。检查是防止配置废弃的警报而非完整证明，注释提到名称也算使用。仅源码仓库布局可用，安装发行包测试时跳过。
 """
 
 import ast
@@ -41,7 +27,9 @@ requires_checkout = unittest.skipUnless(
 
 
 def _assigned_settings(path):
-    """HELPDESK_/QUEUE_ names a configuration file assigns at module level."""
+    """
+    提取配置文件在模块级赋值的 HELPDESK_ 或 QUEUE_ 名称。
+    """
     tree = ast.parse(path.read_text())
     return {
         target.id
@@ -53,7 +41,9 @@ def _assigned_settings(path):
 
 
 def _default_user_settings_keys(path):
-    """Keys of the HELPDESK_DEFAULT_SETTINGS dict a configuration file defines."""
+    """
+    提取配置文件 HELPDESK_DEFAULT_SETTINGS 字典中的键。
+    """
     tree = ast.parse(path.read_text())
     for node in ast.walk(tree):
         if isinstance(node, ast.Assign) and any(
@@ -65,7 +55,9 @@ def _default_user_settings_keys(path):
 
 
 def _environment_variables_read(path):
-    """Names a configuration file looks up in os.environ."""
+    """
+    提取配置文件从 os.environ 读取的名称。
+    """
     tree = ast.parse(path.read_text())
     names = set()
     for node in ast.walk(tree):
@@ -97,13 +89,14 @@ def _package_sources():
 
 
 class SettingsDriftTests(SimpleTestCase):
-    """The settings layers agree on which names exist."""
+    """
+    各配置层对于可用设置名称应保持一致。
+    """
 
     @requires_checkout
     def test_example_configurations_only_set_settings_that_are_read(self):
-        """A name set by an example config is a name the package looks at.
-
-        This is the check that HELPDESK_PUBLIC_ENABLED failed.
+        """
+        示例配置设置的名称必须确实被包读取；HELPDESK_PUBLIC_ENABLED 曾未通过此检查。
         """
         package_text = "\n".join(
             p.read_text(errors="replace") for p in _package_sources()
@@ -126,20 +119,15 @@ class SettingsDriftTests(SimpleTestCase):
 
     @requires_checkout
     def test_documented_dockerized_variables_are_read_by_the_image(self):
-        """Every variable the standalone docs promise is read by its settings file.
-
-        This is the check that HELPDESK_KANBAN_ENABLED failed: the tables listed
-        it under Feature Toggles while the configuration never looked at the
-        environment for it.
+        """
+        独立部署文档承诺的每个环境变量必须由配置读取。HELPDESK_KANBAN_ENABLED 曾仅写在功能开关表中，配置却未读取环境变量。
         """
         documented = set(
             re.findall(r"^   ``(\w+)``,", DOCKERIZED_DOCS.read_text(), re.MULTILINE)
         )
         self.assertTrue(documented, "no variables found in the dockerized tables")
 
-        # Read from the environment, specifically: a name hardcoded in the
-        # configuration would satisfy a plain text search while still ignoring
-        # whatever the operator puts in docker.env.
+        # 必须检查实际从环境读取，而非仅搜索文本；配置中硬编码同名字符串仍可能忽略 docker.env。
         from_environment = _environment_variables_read(DOCKERIZED_CONFIG)
         unread = sorted(documented - from_environment)
 
@@ -152,10 +140,8 @@ class SettingsDriftTests(SimpleTestCase):
 
     @requires_checkout
     def test_default_user_settings_keys_are_user_settings_fields(self):
-        """HELPDESK_DEFAULT_SETTINGS only carries keys UserSettings has.
-
-        DEFAULT_USER_SETTINGS.update() merges whatever it is given, so an
-        unknown key is absorbed in silence and never surfaces anywhere.
+        """
+        HELPDESK_DEFAULT_SETTINGS 仅允许 UserSettings 已有键；DEFAULT_USER_SETTINGS.update() 会静默吸收未知键，造成配置不生效。
         """
         from helpdesk.models import UserSettings
 

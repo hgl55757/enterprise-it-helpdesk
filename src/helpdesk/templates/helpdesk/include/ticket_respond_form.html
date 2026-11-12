@@ -17,7 +17,7 @@
           </span>
         </div>
       {% endif %}
-      {# Comment text box #}
+      {# 评论文本框。 #}
       <div class="mb-3">
         <label class="form-label" for="commentBox">{% translate "Comment / Resolution" %}</label>
         <textarea class="form-control" rows="3" name="comment" id="commentBox">{{ xform.comment }}</textarea>
@@ -29,7 +29,7 @@
       </p>
     {% endblocktranslate %}
       </div>
-      {# Status radio buttons #}
+      {# 状态单选按钮。 #}
       <fieldset class="mb-3">
         <span class="form-label">{% translate "New Status" %}</span>
         {% for status_choice in ticket.get_allowed_status_flow %}
@@ -53,7 +53,7 @@
           <div class="form-text">{% translate "This ticket cannot be resolved or closed until the tickets it depends on are resolved." %}</div>
         {% endif %}
       </fieldset>
-      {# Public update checkbox #}
+      {# 是否公开更新的复选框。 #}
       {% if helpdesk_settings.HELPDESK_UPDATE_PUBLIC_DEFAULT %}
         <input type="hidden" name="public" value="1" />
       {% else %}
@@ -71,7 +71,7 @@
           </small>
         </div>
       {% endif %}
-      {# Time spent widget #}
+      {# 处理耗时输入控件。 #}
       {% if helpdesk_settings.HELPDESK_ENABLE_TIME_SPENT_ON_TICKET and user.is_staff %}
         <div class="mb-3">
           <label class="form-label" for="id_time_spent">{% translate "Time spent (Optional)" %}</label>
@@ -83,8 +83,8 @@
       {% endif %}
     </div>
   </div>
-  {# Optional form content #}
-  {# Three toggle buttons #}
+  {# 可选表单内容。 #}
+  {# 三个切换按钮。 #}
   <div class="d-grid gap-2 d-md-block mb-3">
     <a class="btn bg-body-tertiary border"
        data-bs-toggle="collapse"
@@ -109,7 +109,7 @@
          aria-controls="collapseAttachments">{% translate "Attach File(s)" %}</a>
     {% endif %}
   </div>
-  {# Extra Ticket Details form #}
+  {# 工单附加详情表单。 #}
   <div class="collapse my-3" id="collapseDetails">
     <div class="row">
       <div class="col-12 col-lg-8">
@@ -159,7 +159,7 @@
               {{ form.due_date }}
             </div>
             <div class="col-6">
-              {# ticket merge form #}
+              {# 工单合并表单。 #}
               {{ customfields_form }}
             </div>
           </div>
@@ -167,7 +167,7 @@
       </div>
     </div>
   </div>
-  {# Checklists #}
+  {# 检查清单。 #}
   {% if ticket.checklists.exists %}
     <div class="collapse" id="collapseChecklists">
       <div class="row">
@@ -202,7 +202,7 @@
       </div>
     </div>
   {% endif %}
-  {# Attachments #}
+  {# 附件。 #}
   {% if helpdesk_settings.HELPDESK_ENABLE_ATTACHMENTS %}
     {% if form.errors.attachment %}<small class="error">{{ form.errors.attachment }}</small>{% endif %}
     <div class="collapse mb-3" id="collapseAttachments">

@@ -1,20 +1,20 @@
-# --- Stage 1: Build frontend assets ---
+# 第一阶段：构建前端资源。
 FROM node:26 AS frontend-builder
 
-# Copy source and build static assets
+# 复制源码并构建静态资源。
 WORKDIR /app
 
 COPY django-helpdesk/ .
 
-# Enable Corepack to use the defined packageManager in package.json
+# 启用 Corepack，使用 package.json 声明的包管理器。
 RUN npm install -g corepack # no longer packaged by defaults as of node 26
 RUN corepack enable
-# Install dependencies
+# 安装依赖。
 RUN yarn install
 COPY . .
 RUN yarn build:static
 
-# --- Stage 2: Main Django image ---
+# 第二阶段：Django 主镜像。
 FROM python:3.15-slim-trixie AS app
 LABEL src=https://github.com/django-helpdesk/django-helpdesk
 RUN apt-get update && apt-get install -yqq \
@@ -24,12 +24,12 @@ RUN apt-get update && apt-get install -yqq \
    git \
    && rm -rf /var/lib/apt/lists/* 
 
-# Copy directories
+# 复制目录。
 COPY django-helpdesk/src/ /opt/django-helpdesk/src/
 COPY django-helpdesk/dockerized/ /opt/django-helpdesk/dockerized/
 COPY --from=frontend-builder /app/src/helpdesk/static/helpdesk/vendor /opt/django-helpdesk/src/helpdesk/static/helpdesk/vendor
 
-# Copy files
+# 复制文件。
 COPY django-helpdesk/pyproject.toml /opt/django-helpdesk/
 COPY django-helpdesk/README.rst /opt/django-helpdesk/
 
@@ -50,6 +50,6 @@ RUN DJANGO_HELPDESK_SECRET_KEY=foo python3 manage.py collectstatic --noinput
 
 RUN echo "* * * * * root . /etc/env && /usr/local/bin/python3 /opt/django-helpdesk/dockerized/manage.py get_email >> /var/log/cron.log 2>&1" > /etc/crontab
 RUN chmod 0644 /etc/crontab
-# Make sure entrypoint script is executable
+# 确保入口脚本具有执行权限。
 RUN chmod +x /opt/django-helpdesk/dockerized/entrypoint.sh
 ENTRYPOINT [ "/opt/django-helpdesk/dockerized/entrypoint.sh" ]

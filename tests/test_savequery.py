@@ -13,7 +13,9 @@ class TestSavingSharedQuery(TestCase):
         self.q = q
 
     def test_cansavequery(self):
-        """Can a query be saved"""
+        """
+        验证查询能否保存。
+        """
         url = reverse("helpdesk:savequery")
         self.client.login(
             username=get_user(is_staff=True).get_username(), password="password"

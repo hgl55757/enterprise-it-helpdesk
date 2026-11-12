@@ -56,7 +56,7 @@ password_reset_complete = PasswordResetCompleteView.as_view(
 def login(request: HttpRequest) -> HttpResponse:
     login_url = settings.LOGIN_URL
     view_name = request.resolver_match.view_name
-    # Prevent redirect loop by checking that LOGIN_URL is not this view's name
+    # 确认 LOGIN_URL 不指向当前视图，避免循环重定向。
     condition = login_url and (
         login_url != resolve_url(view_name) and (login_url != view_name)
     )

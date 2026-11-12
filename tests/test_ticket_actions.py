@@ -12,9 +12,9 @@ from helpdesk.models import CustomField, Queue, Ticket
 from helpdesk.templatetags.ticket_to_link import num_to_link
 from helpdesk.user import HelpdeskUser
 
-try:  # python 3
+try:  # Python 3 分支。
     from urllib.parse import urlparse
-except ImportError:  # python 2
+except ImportError:  # Python 2 分支。
     from urlparse import urlparse
 
 
@@ -48,7 +48,9 @@ class TicketActionsTestCase(TestCase):
         helpdesk_settings.HELPDESK_ENABLE_PER_QUEUE_STAFF_PERMISSION = False
 
     def loginUser(self, is_staff=True):
-        """Create a staff user and login"""
+        """
+        创建工作人员账号并登录。
+        """
         User = get_user_model()
         self.user = User.objects.create(
             username="User_1",
@@ -69,7 +71,7 @@ class TicketActionsTestCase(TestCase):
         self.assertEqual(ticket.get_markdown(), "<p><em>bold</em></p>")
 
     def test_delete_ticket_staff(self):
-        # make staff user
+        # 创建工作人员账号。
         self.loginUser()
 
         """Tests whether staff can delete tickets"""
@@ -87,23 +89,24 @@ class TicketActionsTestCase(TestCase):
         first_redirect = response.redirect_chain[0]
         first_redirect_url = first_redirect[0]
 
-        # Ensure we landed on the "View" page.
-        # Django 1.9 compatible way of testing this
+        # 确认跳转到详情页，使用兼容 Django 1.9 的测试方式。
         # https://docs.djangoproject.com/en/1.9/releases/1.9/#http-redirects-no-longer-forced-to-absolute-uris
         urlparts = urlparse(first_redirect_url)
         self.assertEqual(urlparts.path, reverse("helpdesk:home"))
 
-        # test ticket deleted
+        # 验证工单已删除。
         with self.assertRaises(Ticket.DoesNotExist):
             Ticket.objects.get(pk=ticket_id)
 
     def test_update_ticket_staff(self):
-        """Tests whether staff can update ticket details"""
+        """
+        验证工作人员可更新工单详情。
+        """
 
-        # make staff user
+        # 创建工作人员账号。
         self.loginUser()
 
-        # create second user
+        # 创建第二个用户。
         User = get_user_model()
         self.user2 = User.objects.create(
             username="User_2",
@@ -117,7 +120,7 @@ class TicketActionsTestCase(TestCase):
             "status": Ticket.OPEN_STATUS,
         }
 
-        # create ticket
+        # 创建工单。
         ticket = Ticket.objects.create(**initial_data)
         ticket_id = ticket.id
 
@@ -126,7 +129,7 @@ class TicketActionsTestCase(TestCase):
             "priority": ticket.priority,
             "queue": ticket.queue_id,
         }
-        # assign new owner
+        # 分配新的处理人。
         post_data = {
             "owner": self.user2.id,
             **default_post_data,
@@ -138,8 +141,7 @@ class TicketActionsTestCase(TestCase):
         )
         self.assertContains(response, "Changed Owner from User_1 to User_2")
 
-        # change status with users email assigned and submitter email assigned,
-        # which triggers emails being sent
+        # 在已设置处理人邮箱和提交人邮箱的情况下修改状态，触发邮件发送。
         ticket.assigned_to = self.user2
         ticket.submitter_email = "submitter@test.com"
         ticket.save()
@@ -153,7 +155,7 @@ class TicketActionsTestCase(TestCase):
             **default_post_data,
         }
 
-        # do this also to a newly assigned user (different from logged in one)
+        # 对新分配且不同于当前登录者的处理人重复测试。
         ticket.assigned_to = self.user
         response = self.client.post(
             reverse("helpdesk:update", kwargs={"ticket_id": ticket_id}),
@@ -175,12 +177,14 @@ class TicketActionsTestCase(TestCase):
         self.assertContains(response, "Changed Status from Open to Closed")
 
     def test_can_access_ticket(self):
-        """Tests whether non-staff but assigned user still counts as owner"""
+        """
+        验证非工作人员但被分配工单的用户仍视为处理人。
+        """
 
-        # make non-staff user
+        # 创建非工作人员账号。
         self.loginUser(is_staff=False)
 
-        # create second user
+        # 创建第二个用户。
         User = get_user_model()
         self.user2 = User.objects.create(
             username="User_2",
@@ -194,16 +198,18 @@ class TicketActionsTestCase(TestCase):
             "status": Ticket.OPEN_STATUS,
         }
 
-        # create ticket
+        # 创建工单。
         helpdesk_settings.HELPDESK_ENABLE_PER_QUEUE_STAFF_PERMISSION = True
         ticket = Ticket.objects.create(**initial_data)
         self.assertEqual(HelpdeskUser(self.user).can_access_ticket(ticket), True)
         self.assertEqual(HelpdeskUser(self.user2).can_access_ticket(ticket), False)
 
     def test_num_to_link(self):
-        """Test that we are correctly expanding links to tickets from IDs"""
+        """
+        验证工单 ID 引用正确展开为链接。
+        """
 
-        # make staff user
+        # 创建工作人员账号。
         self.loginUser()
 
         initial_data = {
@@ -213,11 +219,11 @@ class TicketActionsTestCase(TestCase):
             "status": Ticket.OPEN_STATUS,
         }
 
-        # create ticket
+        # 创建工单。
         ticket = Ticket.objects.create(**initial_data)
         ticket_id = ticket.id
 
-        # generate the URL text
+        # 生成链接文字。
         result = num_to_link(f"this is ticket#{ticket_id}")
         self.assertEqual(
             result,
@@ -235,12 +241,12 @@ class TicketActionsTestCase(TestCase):
         response = self.client.get(reverse("helpdesk:submit"), follow=True)
         self.assertEqual(response.status_code, 200)
 
-        # TODO this needs to be checked further
+        # TODO：这里需要进一步检查。
 
     def test_merge_tickets(self):
         self.loginUser()
 
-        # Create two tickets
+        # 创建两张工单。
         ticket_1 = Ticket.objects.create(
             queue=self.queue_public,
             title="Ticket 1",
@@ -264,7 +270,7 @@ class TicketActionsTestCase(TestCase):
         ticket_2_follow_up = ticket_1.followup_set.create(title="Ticket 2 creation")
         ticket_2_cc = ticket_2.ticketcc_set.create(email="random@mail.com")
 
-        # Create custom fields and set values for tickets
+        # 创建自定义字段并为工单设置值。
         custom_field_1 = CustomField.objects.create(
             name="test",
             label="Test",
@@ -288,7 +294,7 @@ class TicketActionsTestCase(TestCase):
             field=custom_field_2, value=ticket_2_field_2
         )
 
-        # Check that it correctly redirects to the intermediate page
+        # 确认正确跳转到合并中间页面。
         response = self.client.post(
             reverse("helpdesk:mass_update"),
             data={"ticket_id": [str(ticket_1.id), str(ticket_2.id)], "action": "merge"},
@@ -309,7 +315,7 @@ class TicketActionsTestCase(TestCase):
         self.assertContains(response, ticket_2_field_1)
         self.assertContains(response, ticket_2_field_2)
 
-        # Check that the merge is correctly done
+        # 确认合并正确完成。
         response = self.client.post(
             redirect_url,
             data={
@@ -350,12 +356,14 @@ class TicketActionsTestCase(TestCase):
         self.assertEqual(list(ticket_1.ticketcc_set.all()), [ticket_1_cc, ticket_2_cc])
 
     def test_update_ticket_queue(self):
-        """Tests whether user can change the queue in the Respond to this ticket section."""
+        """
+        验证用户可在回复区域修改所属队列。
+        """
 
-        # log user in
+        # 用户登录。
         self.loginUser()
 
-        # create ticket
+        # 创建工单。
         initial_data = {
             "title": "Queue change ticket test",
             "queue": self.queue_public,
@@ -365,10 +373,10 @@ class TicketActionsTestCase(TestCase):
         ticket = Ticket.objects.create(**initial_data)
         ticket_id = ticket.id
 
-        # initial queue
+        # 初始队列。
         self.assertEqual(ticket.queue, self.queue_public)
 
-        # POST first follow-up with new queue
+        # 通过 POST 提交首条处理记录，并指定新队列。
         new_queue = Queue.objects.create(
             title="New Queue",
             slug="newqueue",
@@ -384,11 +392,11 @@ class TicketActionsTestCase(TestCase):
             reverse("helpdesk:update", kwargs={"ticket_id": ticket_id}), post_data
         )
 
-        # queue was correctly modified
+        # 队列已正确修改。
         ticket.refresh_from_db()
         self.assertEqual(ticket.queue, new_queue)
 
-        # ticket change was saved
+        # 工单变更记录已保存。
         latest_fup = ticket.followup_set.latest("date")
         latest_ticketchange = latest_fup.ticketchange_set.latest("id")
         self.assertEqual(latest_ticketchange.field, _("Queue"))
@@ -397,12 +405,14 @@ class TicketActionsTestCase(TestCase):
         self.assertEqual(latest_fup.comment, comment_string)
 
     def test_update_ticket_with_custom_fields(self):
-        """Tests that tickets that contain custom fields will correctly update core and custom fields."""
+        """
+        含自定义字段的工单应同时正确更新普通字段与自定义字段。
+        """
 
-        # log user in
+        # 用户登录。
         self.loginUser()
 
-        # create ticket
+        # 创建工单。
         initial_data = {
             "title": "Queue change ticket test",
             "queue": self.queue_public,
@@ -411,7 +421,7 @@ class TicketActionsTestCase(TestCase):
         }
         ticket = Ticket.objects.create(**initial_data)
         ticket_id = ticket.id
-        # Create custom fields and set values for tickets
+        # 创建自定义字段并为工单设置值。
         custom_field_1 = CustomField.objects.create(
             name="my_custom_field",
             label="My Custom Field",
@@ -432,11 +442,11 @@ class TicketActionsTestCase(TestCase):
             reverse("helpdesk:update", kwargs={"ticket_id": ticket_id}), post_data
         )
 
-        # queue was correctly modified
+        # 队列已正确修改。
         ticket.refresh_from_db()
         self.assertEqual(ticket.queue_id, self.queue_public.id)
 
-        # ticket change was saved
+        # 工单变更记录已保存。
         latest_fup = ticket.followup_set.latest("date")
         self.assertEqual(latest_fup.comment, comment_string)
         self.assertEqual(

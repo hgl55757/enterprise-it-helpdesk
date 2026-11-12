@@ -1,11 +1,7 @@
 """
-django-helpdesk - A Django powered ticket tracker for small enterprise.
+django-helpdesk 公开知识库视图：按分类展示常见问题与解决方案。
 
 (c) Copyright 2008 Jutda. All Rights Reserved. See LICENSE for details.
-
-views/kb.py - Public-facing knowledgebase views. The knowledgebase is a
-              simple categorised question/answer system to show common
-              resolutions to common problems.
 """
 
 from django.contrib import messages
@@ -28,8 +24,8 @@ from helpdesk.models import KBCategory, KBItem
 
 def index(request: HttpRequest) -> HttpResponse:
     """
-    List view for public facing knowledge base articles arrange by category.
-    # TODO: It'd be great to have a list of most popular items here.
+    按分类展示公开知识库文章。
+    TODO：可在此增加最受欢迎文章列表。
     """
 
     huser = user.huser_from_request(request)
@@ -42,7 +38,7 @@ def index(request: HttpRequest) -> HttpResponse:
 
 def category(request: HttpRequest, slug: str, iframe=False) -> HttpResponse:
     """
-    List view to show all knowledge base articles for a particular category.
+    列出指定分类中的所有知识库文章。
     """
 
     category = get_object_or_404(KBCategory, slug__iexact=slug)
@@ -82,7 +78,7 @@ def category(request: HttpRequest, slug: str, iframe=False) -> HttpResponse:
 @xframe_options_exempt
 def category_iframe(request: HttpRequest, slug: str) -> HttpResponse:
     """
-    Renders the knowledge base category detail view in an iframe.
+    在 iframe 中渲染知识库分类详情。
     """
     return category(request, slug, iframe=True)
 
@@ -91,7 +87,7 @@ def category_iframe(request: HttpRequest, slug: str) -> HttpResponse:
 @login_required
 def vote(request: HttpRequest, item_id: int, vote: str) -> HttpResponse:
     """
-    Upvote or downvote a knowledge base answer.
+    对知识库答案投赞成票或反对票。
     """
 
     voter = request.user
@@ -100,24 +96,24 @@ def vote(request: HttpRequest, item_id: int, vote: str) -> HttpResponse:
     has_downvoted = item.downvoted_by.contains(voter)
 
     if vote == "up":
-        # User never upvoted & wants to upvote
+        # 用户此前未赞成，现在选择赞成。
         if not has_upvoted:
             item.votes += 1
             item.recommendations += 1
             item.voted_by.add(voter)
 
-        # User downvoted earlier but now wants to upvote
+        # 用户此前反对，现在改为赞成。
         if has_downvoted:
             item.votes = max(item.votes - 1, 0)
             item.downvoted_by.remove(voter)
 
     if vote == "down":
-        # User never downvoted & wants to downvote
+        # 用户此前未反对，现在选择反对。
         if not has_downvoted:
             item.votes += 1
             item.downvoted_by.add(voter)
 
-        # User upvoted earlier but now wants to downvote
+        # 用户此前赞成，现在改为反对。
         if has_upvoted:
             item.votes = max(item.votes - 1, 0)
             item.recommendations = max(item.recommendations - 1, 0)

@@ -8,9 +8,7 @@ def main():
     try:
         from django.core.management import execute_from_command_line
     except ImportError:
-        # The above import may fail for some other reason. Ensure that the
-        # issue is really that Django is missing to avoid masking other
-        # exceptions on Python 2.
+        # 上述导入也可能因其他原因失败；再次确认确实缺少 Django，避免在 Python 2 中掩盖其他异常。
         try:
             import django  # noqa
         except ImportError:

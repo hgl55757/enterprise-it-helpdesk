@@ -10,7 +10,9 @@ from helpdesk.user import HelpdeskUser
 
 
 class RawDetailsPreSetReplyTestCase(TestCase):
-    """Checks on the /raw/preset/ endpoint used to prefill the comment box."""
+    """
+    测试用于填充评论框的 /raw/preset/ 接口。
+    """
 
     XSS_BODY = "<script>alert('xss')</script>"
 
@@ -29,7 +31,7 @@ class RawDetailsPreSetReplyTestCase(TestCase):
         )
         self.user.is_staff = True
         self.user.save()
-        # The 'helpdesk.' prefix must be trimmed to look the permission up
+        # 查找权限前应移除 helpdesk. 前缀。
         self.user.user_permissions.add(
             Permission.objects.get(codename=self.queue_allowed.permission_name[9:])
         )
@@ -48,8 +50,7 @@ class RawDetailsPreSetReplyTestCase(TestCase):
             name="Global reply", body="Anyone may read this"
         )
 
-        # A queue open to public submission is offered by the queue pickers but
-        # is not one this user may open.
+        # 公开提交队列会出现在队列选择器中，但不代表用户有权查看。
         self.queue_public = Queue.objects.create(
             title="Public", slug="public", allow_public_submission=True
         )
@@ -72,7 +73,9 @@ class RawDetailsPreSetReplyTestCase(TestCase):
         )
 
     def test_body_is_not_served_as_html(self):
-        """The stored body is echoed back verbatim, so it must not be HTML."""
+        """
+        存储的正文原样返回，因此不得按 HTML 提供。
+        """
         response = self._get(self.allowed_preset)
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response["Content-Type"], "text/plain; charset=utf-8")
@@ -84,7 +87,9 @@ class RawDetailsPreSetReplyTestCase(TestCase):
         self.assertEqual(response.status_code, 404)
 
     def test_preset_of_a_public_submission_queue_is_not_disclosed(self):
-        """Accepting public submissions does not make a queue readable."""
+        """
+        允许公开提交不代表队列内容可读。
+        """
         self.assertFalse(
             HelpdeskUser(self.user).can_access_queue(self.queue_public),
         )
@@ -101,7 +106,9 @@ class RawDetailsPreSetReplyTestCase(TestCase):
         self.assertEqual(response.content.decode(), "Anyone may read this")
 
     def test_preset_shared_between_queues_is_served_once(self):
-        """A reply attached to several readable queues must not fan out."""
+        """
+        同一回复关联多个可读队列时，不应出现重复结果。
+        """
         second_allowed = Queue.objects.create(title="Allowed 2", slug="allowed2")
         self.user.user_permissions.add(
             Permission.objects.get(codename=second_allowed.permission_name[9:])
@@ -125,7 +132,9 @@ class RawDetailsPreSetReplyTestCase(TestCase):
         self.assertEqual(response.status_code, 404)
 
     def test_every_preset_is_served_without_per_queue_permission(self):
-        """Without per queue permissions every staff member reads every reply."""
+        """
+        关闭按队列授权时，所有工作人员均可读取全部预设回复。
+        """
         helpdesk_settings.HELPDESK_ENABLE_PER_QUEUE_STAFF_PERMISSION = False
 
         for preset in (self.allowed_preset, self.denied_preset, self.global_preset):

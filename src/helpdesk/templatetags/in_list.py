@@ -1,18 +1,13 @@
 """
-django-helpdesk - A Django powered ticket tracker for small enterprise.
+django-helpdesk 的 in_list 模板过滤器，相当于在模板中执行 if x in y。
+示例：food='pizza'，best_foods=['pizza', 'pie', 'cake']。
+{% if food|in_list:best_foods %}
+你选择了我们喜欢的食物。
+{% else %}
+这不是我们偏好的食物。
+{% endif %}
 
 (c) Copyright 2008 Jutda. All Rights Reserved. See LICENSE for details.
-
-templatetags/in_list.py - Very simple template tag to allow us to use the
-                          equivalent of 'if x in y' in templates. eg:
-
-Assuming 'food' = 'pizza' and 'best_foods' = ['pizza', 'pie', 'cake]:
-
-{% if food|in_list:best_foods %}
- You've selected one of our favourite foods!
-{% else %}
- Your food isn't one of our favourites.
-{% endif %}
 """
 
 from django import template

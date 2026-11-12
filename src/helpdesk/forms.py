@@ -1,10 +1,8 @@
 """
-django-helpdesk - A Django powered ticket tracker for small enterprise.
+django-helpdesk：基于 Django、面向小型企业的工单跟踪系统。
+forms.py：定义创建和维护工单所用的表单。
 
 (c) Copyright 2008 Jutda. All Rights Reserved. See LICENSE for details.
-
-forms.py - Definitions of newforms-based forms for creating and maintaining
-           tickets.
 """
 
 import logging
@@ -59,13 +57,13 @@ User = get_user_model()
 
 class CustomFieldMixin:
     """
-    Mixin that provides a method to turn CustomFields into an actual field
+    将 CustomField 定义转换为实际表单字段的混入类。
     """
 
     def customfield_to_field(self, field, instanceargs):
-        # Use TextInput widget by default
+        # 默认使用 TextInput 控件。
         instanceargs["widget"] = forms.TextInput(attrs={"class": "form-control"})
-        # if-elif branches start with special cases
+        # if/elif 分支优先处理特殊情况。
         if field.data_type == "varchar":
             fieldclass = forms.CharField
             instanceargs["max_length"] = field.max_length
@@ -86,10 +84,10 @@ class CustomFieldMixin:
             instanceargs["choices"] = field.get_choices()
             instanceargs["widget"] = forms.Select(attrs={"class": "form-select"})
         else:
-            # Try to use the immediate equivalences dictionary
+            # 尝试从直接对应关系字典中查找。
             try:
                 fieldclass = CUSTOMFIELD_TO_FIELD_DICT[field.data_type]
-                # Change widgets for the following classes
+                # 为下列字段类型更换控件。
                 if fieldclass == forms.DateField:
                     instanceargs["widget"] = forms.DateInput(
                         attrs={"class": "form-control date-field"}
@@ -108,7 +106,7 @@ class CustomFieldMixin:
                     )
 
             except KeyError:
-                # The data_type was not found anywhere
+                # 未找到 data_type 的对应处理方式。
                 raise NameError(f"Unrecognized data_type {field.data_type}")
 
         self.fields[f"custom_{field.name}"] = fieldclass(**instanceargs)
@@ -132,23 +130,20 @@ class EditTicketForm(CustomFieldMixin, forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         """
-        Add any custom fields that are defined to the form
+        将已定义的自定义字段添加到表单。
         """
         super().__init__(*args, **kwargs)
 
-        # Since title is max 100 characters limit it in editing
+        # 标题长度上限为 100，编辑时也限制该长度。
         if "title" in self.fields:
             self.fields["title"].max_length = Ticket._meta.get_field("title").max_length
             self.fields["title"].widget.attrs["maxlength"] = Ticket._meta.get_field(
                 "title"
             ).max_length
 
-        # Disable and add help_text to the merged_to field on this form
+        # 禁用 merged_to 字段，并添加填写提示。
         self.fields["merged_to"].disabled = True
-        # A disabled field's value is ignored on submit, so its queryset only
-        # decides what is rendered. Left at the default manager it listed the id
-        # and title of every ticket in the installation, including queues the
-        # viewer cannot open, so it is narrowed to the value actually in use.
+        # 禁用字段提交的值会被忽略，因此查询集仅影响显示。若使用默认管理器，会列出所有工单的 ID 与标题，泄露不可访问队列的内容；应限定到当前实际关联的值。
         self.fields["merged_to"].queryset = Ticket.objects.filter(
             pk=self.instance.merged_to_id
         )
@@ -156,8 +151,7 @@ class EditTicketForm(CustomFieldMixin, forms.ModelForm):
             "This ticket is merged into the selected ticket."
         )
 
-        # If there is only a single queue configured, there is nothing
-        # meaningful to choose, so hide the field entirely.
+        # 只有一个队列时，没有选择意义，因此隐藏字段。
         if "queue" in self.fields:
             queues = Queue.objects.all()
             if queues.count() == 1:
@@ -171,8 +165,7 @@ class EditTicketForm(CustomFieldMixin, forms.ModelForm):
                     ticket=self.instance, field=field
                 )
                 initial_value = current_value.value
-                # Attempt to convert from fixed format string to date/time data
-                # type
+                # 尝试将固定格式字符串转换为日期时间类型。
                 if "datetime" == current_value.field.data_type:
                     initial_value = datetime.strptime(
                         initial_value, CUSTOMFIELD_DATETIME_FORMAT
@@ -185,13 +178,11 @@ class EditTicketForm(CustomFieldMixin, forms.ModelForm):
                     initial_value = datetime.strptime(
                         initial_value, CUSTOMFIELD_TIME_FORMAT
                     ).replace(tzinfo=timezone.get_current_timezone())
-                # If it is boolean field, transform the value to a real boolean
-                # instead of a string
+                # 布尔字段应转换为实际布尔值，而不是保留字符串。
                 elif "boolean" == current_value.field.data_type:
                     initial_value = "True" == initial_value
             except (TicketCustomFieldValue.DoesNotExist, ValueError, TypeError):
-                # ValueError error if parsing fails, using initial_value = current_value.value
-                # TypeError if parsing None type
+                # 解析失败会抛出 ValueError，此时使用当前值；解析 None 会抛出 TypeError。
                 pass
             instanceargs = {
                 "label": field.label,
@@ -224,12 +215,12 @@ class EditTicketForm(CustomFieldMixin, forms.ModelForm):
 
 class EditTicketCustomFieldForm(EditTicketForm):
     """
-    Uses the EditTicketForm logic to provide a form for Ticket custom fields.
+    复用 EditTicketForm 的逻辑，为工单自定义字段提供表单。
     """
 
     def __init__(self, *args, **kwargs):
         """
-        Add any custom fields that are defined to the form
+        将已定义的自定义字段添加到表单。
         """
         super().__init__(*args, **kwargs)
 
@@ -244,8 +235,7 @@ class EditTicketCustomFieldForm(EditTicketForm):
                     self.fields.pop(field, None)
 
     def save(self, *args, **kwargs):
-        # if form is saved in a ticket update, it is passed
-        # a followup instance to trace custom fields changes
+        # 更新工单时，保存表单会传入 FollowUp 实例，用来记录自定义字段变更。
         if "followup" in kwargs:
             followup = kwargs.pop("followup", None)
 
@@ -284,7 +274,9 @@ class EditFollowUpForm(forms.ModelForm):
         )
 
     def __init__(self, *args, **kwargs):
-        """Filter not opened tickets here."""
+        """
+        在此筛选未打开的工单。
+        """
         super().__init__(*args, **kwargs)
         self.fields["ticket"].queryset = Ticket.objects.filter(
             status__in=Ticket.OPEN_STATUSES
@@ -302,8 +294,7 @@ class EditFollowUpForm(forms.ModelForm):
 
 class AbstractTicketForm(CustomFieldMixin, forms.Form):
     """
-    Contain all the common code and fields between "TicketForm" and
-    "PublicTicketForm". This Form is not intended to be used directly.
+    TicketForm 与 PublicTicketForm 共用的代码和字段，不应直接使用此基类表单。
     """
 
     queue = forms.ChoiceField(
@@ -397,7 +388,7 @@ class AbstractTicketForm(CustomFieldMixin, forms.Form):
             self.customfield_to_field(field, instanceargs)
 
     def _get_queue(self):
-        # this procedure is re-defined for public submission form
+        # 公开提交表单会重新定义这一处理流程。
         return Queue.objects.get(id=int(self.cleaned_data["queue"]))
 
     def _create_ticket(self):
@@ -474,7 +465,7 @@ class AbstractTicketForm(CustomFieldMixin, forms.Form):
 
 class TicketForm(AbstractTicketForm):
     """
-    Ticket Form for registered users.
+    供注册用户使用的工单表单。
     """
 
     submitter_email = forms.EmailField(
@@ -505,17 +496,12 @@ class TicketForm(AbstractTicketForm):
         self, instance=None, queue_choices=None, body_reqd=True, *args, **kwargs
     ):
         """
-        Add any custom fields that are defined to the form.
-        The view will have injected extra kwargs into the form init
-        by calling the views get_form_kwargs() which must be removed before
-        calling super() because the django.forms.forms.BaseForm only
-        supports specific kwargs and so will crash and burn if they are left in
+        将已定义的自定义字段添加到表单。视图通过 get_form_kwargs() 注入额外初始化参数；调用 super() 前应取出这些参数，因为 Django BaseForm 仅接受指定参数，否则会报错。
         """
         super().__init__(*args, **kwargs)
         if queue_choices:
             self.fields["queue"].choices = queue_choices
-            # If there is only a single queue to choose from, there is
-            # nothing meaningful to choose, so hide the field and default
+            # 仅有一个可选队列时隐藏字段，并使用默认选项。
             # to it.
             if len(queue_choices) == 1:
                 self.initial["queue"] = queue_choices[0][0]
@@ -531,7 +517,7 @@ class TicketForm(AbstractTicketForm):
 
     def save(self, user):
         """
-        Writes and returns a Ticket() object
+        保存并返回 Ticket 对象。
         """
 
         ticket, queue = self._create_ticket()
@@ -565,7 +551,7 @@ class TicketForm(AbstractTicketForm):
 
         create_ticket_backlinks(ticket, followup, user=user)
 
-        # emit signal when the TicketForm.save is done
+        # TicketForm.save 完成后发送信号。
         new_ticket_done.send(sender="TicketForm", ticket=ticket)
 
         return ticket
@@ -573,7 +559,7 @@ class TicketForm(AbstractTicketForm):
 
 class PublicTicketForm(AbstractTicketForm):
     """
-    Ticket Form creation for all users (public-facing).
+    供所有用户使用的公开工单创建表单。
     """
 
     submitter_email = forms.EmailField(
@@ -585,7 +571,7 @@ class PublicTicketForm(AbstractTicketForm):
 
     def __init__(self, hidden_fields=(), readonly_fields=(), *args, **kwargs):
         """
-        Add any (non-staff) custom fields that are defined to the form
+        将非工作人员专用的自定义字段添加到表单。
         """
         super().__init__(*args, **kwargs)
         self._add_form_custom_fields(False)
@@ -624,8 +610,7 @@ class PublicTicketForm(AbstractTicketForm):
 
     def _get_queue(self):
         if getattr(settings, "HELPDESK_PUBLIC_TICKET_QUEUE", None) is not None:
-            # force queue to be the pre-defined one
-            # (only for public submissions)
+            # 公开提交时强制使用预定义队列。
             public_queue = Queue.objects.filter(
                 slug=settings.HELPDESK_PUBLIC_TICKET_QUEUE
             ).first()
@@ -636,12 +621,12 @@ class PublicTicketForm(AbstractTicketForm):
                 )
             return public_queue
         else:
-            # get the queue user entered
+            # 获取用户提交的队列。
             return Queue.objects.get(id=int(self.cleaned_data["queue"]))
 
     def save(self, user):
         """
-        Writes and returns a Ticket() object
+        保存并返回 Ticket 对象。
         """
         ticket, queue = self._create_ticket()
         if queue.default_owner and not ticket.assigned_to:
@@ -661,7 +646,7 @@ class PublicTicketForm(AbstractTicketForm):
 
         create_ticket_backlinks(ticket, followup, user=user)
 
-        # emit signal when the PublicTicketForm.save is done
+        # PublicTicketForm.save 完成后发送信号。
         new_ticket_done.send(sender="PublicTicketForm", ticket=ticket)
 
         return ticket
@@ -686,7 +671,9 @@ class EmailIgnoreForm(forms.ModelForm):
 
 
 class TicketCCForm(forms.ModelForm):
-    """Adds either an email address or helpdesk user as a CC on a Ticket. Used for processing POST requests."""
+    """
+    将邮箱地址或系统用户添加为工单抄送关注者，用于处理 POST 请求。
+    """
 
     class Meta:
         model = TicketCC
@@ -700,7 +687,9 @@ class TicketCCForm(forms.ModelForm):
 
 
 class TicketCCUserForm(forms.ModelForm):
-    """Adds a helpdesk user as a CC on a Ticket"""
+    """
+    将系统用户添加为工单抄送关注者。
+    """
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -717,7 +706,9 @@ class TicketCCUserForm(forms.ModelForm):
 
 
 class TicketCCEmailForm(forms.ModelForm):
-    """Adds an email address as a CC on a Ticket"""
+    """
+    将邮箱地址添加为工单抄送关注者。
+    """
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -731,7 +722,9 @@ class TicketCCEmailForm(forms.ModelForm):
 
 
 class TicketDependencyForm(forms.ModelForm):
-    """Adds a different ticket as a dependency for this Ticket"""
+    """
+    将另一张工单添加为当前工单的依赖。
+    """
 
     class Meta:
         model = TicketDependency
@@ -740,7 +733,7 @@ class TicketDependencyForm(forms.ModelForm):
     def __init__(self, ticket, *args, **kwargs):
         super().__init__(*args, **kwargs)
 
-        # Only open tickets except myself, existing dependencies and parents
+        # 仅允许未关闭工单，并排除自身、已有依赖及上级依赖工单。
         self.fields["depends_on"].queryset = (
             Ticket.objects.filter(status__in=Ticket.OPEN_STATUSES)
             .exclude(id=ticket.id)
@@ -750,7 +743,9 @@ class TicketDependencyForm(forms.ModelForm):
 
 
 class TicketResolvesForm(forms.ModelForm):
-    """Adds this ticket as a dependency for a different ticket"""
+    """
+    将当前工单添加为另一张工单的依赖。
+    """
 
     class Meta:
         model = TicketDependency
@@ -759,7 +754,7 @@ class TicketResolvesForm(forms.ModelForm):
     def __init__(self, ticket, *args, **kwargs):
         super().__init__(*args, **kwargs)
 
-        # Only open tickets except myself, existing dependencies and parents
+        # 仅允许未关闭工单，并排除自身、已有依赖及上级依赖工单。
         self.fields["ticket"].queryset = (
             Ticket.objects.filter(status__in=Ticket.OPEN_STATUSES)
             .exclude(id=ticket.id)
@@ -776,12 +771,8 @@ class MultipleTicketSelectForm(forms.Form):
     )
 
     def __init__(self, *args, user=None, **kwargs):
-        """The choices are narrowed to what `user` may open.
-
-        merge_tickets() already refuses to merge a ticket from a queue the
-        caller cannot access, but the picker itself listed the id and title of
-        every unmerged ticket in the installation. Passing the user keeps the
-        two consistent: what cannot be merged is not offered either.
+        """
+        将选项限制为 user 可访问的工单。merge_tickets() 已拒绝合并无权访问的队列工单，但选择器曾列出全部未合并工单的 ID 与标题。传入用户后，不能合并的工单也不再展示。
         """
         super().__init__(*args, **kwargs)
         tickets = (

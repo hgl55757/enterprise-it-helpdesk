@@ -25,9 +25,7 @@ class PerQueueStaffMembershipTestCase(TestCase):
 
     def setUp(self):
         """
-        Create user_1 with access to queue_1 containing 2 ticket
-        and    user_2 with access to queue_2 containing 4 tickets
-        and superuser who should be able to access both queues
+        创建 user_1 与含两张工单的 queue_1、user_2 与含四张工单的 queue_2，以及可访问两队列的超级用户。
         """
         self.HELPDESK_ENABLE_PER_QUEUE_STAFF_PERMISSION = (
             settings.HELPDESK_ENABLE_PER_QUEUE_STAFF_PERMISSION
@@ -61,7 +59,7 @@ class PerQueueStaffMembershipTestCase(TestCase):
             user.save()
             self.identifier_users[identifier] = user
 
-            # The prefix 'helpdesk.' must be trimmed
+            # 查找权限前应去掉 helpdesk. 前缀。
             p = Permission.objects.get(codename=queue.permission_name[9:])
             user.user_permissions.add(p)
 
@@ -78,14 +76,16 @@ class PerQueueStaffMembershipTestCase(TestCase):
 
     def tearDown(self):
         """
-        Reset HELPDESK_ENABLE_PER_QUEUE_STAFF_MEMBERSHIP to original value
+        恢复 HELPDESK_ENABLE_PER_QUEUE_STAFF_MEMBERSHIP 原值。
         """
         settings.HELPDESK_ENABLE_PER_QUEUE_STAFF_PERMISSION = (
             self.HELPDESK_ENABLE_PER_QUEUE_STAFF_PERMISSION
         )
 
     def test_public_submission_queue_does_not_expose_unassigned_tickets(self):
-        """Public submission must not grant staff access to queue tickets."""
+        """
+        允许公开提交不应授予工作人员访问队列内工单的权限。
+        """
         public_queue = Queue.objects.create(
             title="Confidential Public Queue",
             slug="confidential-public",
@@ -121,12 +121,10 @@ class PerQueueStaffMembershipTestCase(TestCase):
 
     def test_dashboard_ticket_counts(self):
         """
-        Check that the regular users' dashboard only shows 1 of the 2 queues,
-        that user_1 only sees a total of 2 tickets, that user_2 sees a total of 4
-        tickets, but that the superuser's dashboard shows all queues and tickets.
+        普通用户仪表盘仅显示各自队列：user_1 两张工单，user_2 四张；超级用户显示全部队列和工单。
         """
 
-        # Regular users
+        # 受限的普通工作人员账号。
         for identifier in self.IDENTIFIERS:
             self.client.login(username=f"User_{identifier}", password=str(identifier))
             response = self.client.get(reverse("helpdesk:dashboard"))
@@ -141,7 +139,7 @@ class PerQueueStaffMembershipTestCase(TestCase):
                 "Basic ticket stats were not properly limited by queue membership",
             )
 
-        # Superuser
+        # 超级用户。
         self.client.login(username="superuser", password="superuser")
         response = self.client.get(reverse("helpdesk:dashboard"))
         self.assertEqual(
@@ -158,12 +156,10 @@ class PerQueueStaffMembershipTestCase(TestCase):
 
     def test_report_ticket_counts(self):
         """
-        Check that the regular users' report only shows 1 of the 2 queues,
-        that user_1 only sees a total of 2 tickets, that user_2 sees a total of 4
-        tickets, but that the superuser's report shows all queues and tickets.
+        普通用户报表仅显示各自队列和工单，超级用户显示全部。
         """
 
-        # Regular users
+        # 受限的普通工作人员账号。
         for identifier in self.IDENTIFIERS:
             self.client.login(username=f"User_{identifier}", password=str(identifier))
             response = self.client.get(reverse("helpdesk:report_index"))
@@ -183,7 +179,7 @@ class PerQueueStaffMembershipTestCase(TestCase):
                 "Basic ticket stats were not properly limited by queue membership",
             )
 
-        # Superuser
+        # 超级用户。
         self.client.login(username="superuser", password="superuser")
         response = self.client.get(reverse("helpdesk:report_index"))
         self.assertEqual(
@@ -206,11 +202,9 @@ class PerQueueStaffMembershipTestCase(TestCase):
 
     def test_ticket_list_per_queue_user_restrictions(self):
         """
-        Ensure that while the superuser can list all tickets, user_1 can only
-        list the 2 tickets in his queue and user_2 can list only the 4 tickets
-        in his queue.
+        超级用户可列出全部工单，user_1 仅列出两张，user_2 仅列出四张。
         """
-        # Regular users
+        # 受限的普通工作人员账号。
         for identifier in self.IDENTIFIERS:
             self.client.login(username=f"User_{identifier}", password=str(identifier))
             response = self.client.get(reverse("helpdesk:list"))
@@ -234,7 +228,7 @@ class PerQueueStaffMembershipTestCase(TestCase):
                 "Queue choices were not properly limited by queue membership",
             )
 
-        # Superuser
+        # 超级用户。
         self.client.login(username="superuser", password="superuser")
         response = self.client.get(reverse("helpdesk:list"))
         tickets = __Query__(
@@ -248,25 +242,21 @@ class PerQueueStaffMembershipTestCase(TestCase):
 
     def test_ticket_reports_per_queue_user_restrictions(self):
         """
-        Ensure that while the superuser can generate reports on all queues and
-        tickets, user_1 can only generate reports for queue 1 and user_2 can
-        only do so for queue 2
+        超级用户可为全部队列生成报表，user_1 仅可为队列一生成，user_2 仅可为队列二生成。
         """
-        # Regular users
+        # 受限的普通工作人员账号。
         for identifier in self.IDENTIFIERS:
             self.client.login(username=f"User_{identifier}", password=str(identifier))
             response = self.client.get(
                 reverse("helpdesk:run_report", kwargs={"report": "userqueue"})
             )
-            # Only two columns of data should be present: ticket counts for
-            # unassigned and this user only
+            # 数据仅应有两列：未分配和当前用户的工单数量。
             self.assertEqual(
                 len(response.context["data"]),
                 2,
                 "Queues in report were not properly limited by queue membership",
             )
-            # Each user should see a total number of tickets equal to twice
-            # their ID
+            # 每位用户看到的工单总数应为其 ID 的两倍。
             self.assertEqual(
                 sum(
                     [sum(user_tickets[1:]) for user_tickets in response.context["data"]]
@@ -274,33 +264,31 @@ class PerQueueStaffMembershipTestCase(TestCase):
                 identifier * 2,
                 "Tickets in report were not properly limited by queue membership",
             )
-            # Each user should only be able to pick 1 queue
+            # 每位用户仅能选择一个队列。
             self.assertEqual(
                 len(response.context["headings"]),
                 2,
                 "Queue choices were not properly limited by queue membership",
             )
-            # The queue each user can pick should be the queue named after
-            # their ID
+            # 可选队列应为以该用户 ID 命名的队列。
             self.assertEqual(
                 response.context["headings"][1],
                 f"Queue {identifier}",
                 "Queue choices were not properly limited by queue membership",
             )
 
-        # Superuser
+        # 超级用户。
         self.client.login(username="superuser", password="superuser")
         response = self.client.get(
             reverse("helpdesk:run_report", kwargs={"report": "userqueue"})
         )
-        # Superuser should see ticket counts for all two queues, which includes
-        # three columns: unassigned and both user 1 and user 2
+        # 超级用户应看到两个队列的统计，共三列：未分配、用户一、用户二。
         self.assertEqual(
             len(response.context["data"][0]),
             3,
             "Queues in report were improperly limited by queue membership for a superuser",
         )
-        # Superuser should see the total ticket count of three tickets
+        # 超级用户应看到合计三张工单。
         self.assertEqual(
             sum([sum(user_tickets[1:]) for user_tickets in response.context["data"]]),
             6,
@@ -315,9 +303,7 @@ class PerQueueStaffMembershipTestCase(TestCase):
 
 class PerQueuePermissionSecurityTestCase(TestCase):
     """
-    Tests that per-queue staff permission checks are enforced on destructive
-    endpoints. user_1 has access to queue_1 only and must be denied access to
-    resources belonging to queue_2.
+    验证有修改或删除影响的端点实施队列权限检查：user_1 仅可访问 queue_1，不得访问 queue_2 的资源。
     """
 
     def setUp(self):
@@ -368,8 +354,9 @@ class PerQueuePermissionSecurityTestCase(TestCase):
         self.client.login(username="user_1", password="pass")
 
     def test_attachment_del_idor_blocked(self):
-        """user_1 cannot delete an attachment from queue_2 by pairing their
-        accessible ticket_1 id with queue_2's attachment id."""
+        """
+        user_1 不得将可访问的 ticket_1 ID 与 queue_2 的附件 ID 配对以删除外部附件。
+        """
         self._login_user_1()
         url = reverse(
             "helpdesk:attachment_del",
@@ -385,7 +372,9 @@ class PerQueuePermissionSecurityTestCase(TestCase):
         )
 
     def test_ticket_cc_del_blocked(self):
-        """user_1 cannot delete a CC entry on a ticket in queue_2."""
+        """
+        user_1 不得删除 queue_2 工单的抄送记录。
+        """
         self._login_user_1()
         url = reverse(
             "helpdesk:ticket_cc_del",
@@ -396,7 +385,9 @@ class PerQueuePermissionSecurityTestCase(TestCase):
         self.assertTrue(TicketCC.objects.filter(id=self.cc_2.id).exists())
 
     def test_ticket_dependency_del_blocked(self):
-        """user_1 cannot delete a dependency on a ticket in queue_2."""
+        """
+        user_1 不得删除 queue_2 工单的依赖关系。
+        """
         self._login_user_1()
         url = reverse(
             "helpdesk:ticket_dependency_del",
@@ -407,7 +398,9 @@ class PerQueuePermissionSecurityTestCase(TestCase):
         self.assertTrue(TicketDependency.objects.filter(id=self.dep_2.id).exists())
 
     def test_ticket_resolves_del_blocked(self):
-        """user_1 cannot delete a resolves-link on a ticket in queue_2."""
+        """
+        user_1 不得删除 queue_2 工单的被依赖关系。
+        """
         self._login_user_1()
         url = reverse(
             "helpdesk:ticket_resolves_del",
@@ -418,13 +411,8 @@ class PerQueuePermissionSecurityTestCase(TestCase):
         self.assertTrue(TicketDependency.objects.filter(id=self.dep_2.id).exists())
 
     def test_merge_tickets_blocked_for_inaccessible_queue(self):
-        """user_1 cannot merge tickets when one belongs to queue_2.
-
-        Asserts the outcome rather than the status code. The selector's queryset
-        is now scoped to the queues the caller may open, so a foreign id is
-        refused by form validation before the view's PermissionDenied branch is
-        reached. Both deny the merge; checking that it did not happen, and that
-        no foreign title was rendered, holds whichever layer catches it.
+        """
+        user_1 不得合并含 queue_2 工单的组合。断言合并未发生且未泄露标题，而不限定状态码；表单查询集限制后，外部 ID 可能在到达视图权限异常前就被校验拒绝，两种方式均有效。
         """
         self._login_user_1()
         url = (
@@ -441,15 +429,18 @@ class PerQueuePermissionSecurityTestCase(TestCase):
         self.assertIsNone(self.ticket_2b.merged_to_id)
 
     def test_rss_queue_blocked_for_inaccessible_queue(self):
-        """user_1 cannot read the RSS feed for queue_2."""
+        """
+        user_1 不得读取 queue_2 的 RSS。
+        """
         self._login_user_1()
         url = reverse("helpdesk:rss_queue", kwargs={"queue_slug": self.queue_2.slug})
         response = self.client.get(url)
         self.assertEqual(response.status_code, 403)
 
     def test_view_ticket_redirects_with_error_for_inaccessible_queue(self):
-        """user_1 is redirected to the ticket list with an error message when
-        viewing a ticket in queue_2 instead of hitting a bare 403 page."""
+        """
+        user_1 查看 queue_2 工单时，应带错误提示跳回列表，而非直接显示空白 403 页面。
+        """
         self._login_user_1()
         url = reverse("helpdesk:view", kwargs={"ticket_id": self.ticket_2.id})
         response = self.client.get(url, follow=True)
@@ -457,8 +448,7 @@ class PerQueuePermissionSecurityTestCase(TestCase):
         stored_messages = list(response.context["messages"])
         self.assertEqual(len(stored_messages), 1)
         self.assertEqual(stored_messages[0].level, messages.ERROR)
-        # Identified by id: including the ticket's string representation echoed
-        # the title of a ticket the user was just refused.
+        # 只显示 ID，避免字符串化工单时泄露刚被拒绝访问的标题。
         self.assertEqual(
             str(stored_messages[0]),
             f"You don't have permission to view ticket {self.ticket_2.id}.",
@@ -466,8 +456,9 @@ class PerQueuePermissionSecurityTestCase(TestCase):
         self.assertNotIn(self.ticket_2.title, str(stored_messages[0]))
 
     def test_view_ticket_allowed_for_accessible_queue(self):
-        """The redirect only applies when permission is denied: user_1 can
-        still view a ticket in their own queue."""
+        """
+        仅拒绝访问时重定向；用户仍可查看自己队列的工单。
+        """
         self._login_user_1()
         url = reverse("helpdesk:view", kwargs={"ticket_id": self.ticket_1.id})
         response = self.client.get(url)
@@ -478,18 +469,7 @@ class PerQueuePermissionSecurityTestCase(TestCase):
 
 class PerQueueApiAuthorizationTestCase(TestCase):
     """
-    The REST API must apply the same per-queue boundary as the staff UI.
-
-    Reported as GHSA-g9r9-54m2-m6g5. Issue #1335 had already noted that the DRF
-    API does not consult `can_access_queue()`, but the fix in PR #1338 only
-    covered `user.py`, `views/feeds.py` and `views/staff.py`, so the API kept
-    serving every queue for four more months. These tests exist so that gap
-    cannot reopen silently: they live next to the UI tests that were added at
-    the time precisely so the API is not forgotten again.
-
-    A filtered queryset yields 404 rather than 403 for a foreign object, which
-    is the usual DRF outcome and is fine: it denies access without confirming
-    that the object exists.
+    REST API 应与工作人员界面遵守相同队列边界。GHSA-g9r9-54m2-m6g5 与问题 #1335 曾指出 API 未检查 can_access_queue()，PR #1338 只修复用户、RSS 和工作人员视图，API 漏洞持续存在。将测试与界面权限测试放在一起，防止再次遗漏。对外部对象返回 404 而非 403 可以接受，既拒绝访问又不证实其存在。
     """
 
     def setUp(self):
@@ -539,7 +519,7 @@ class PerQueueApiAuthorizationTestCase(TestCase):
     def login_staff(self):
         self.client.login(username="restricted_staff", password="pass")
 
-    # Reads
+    # 读取操作。
 
     def test_ticket_list_only_shows_permitted_queues(self):
         self.login_staff()
@@ -569,7 +549,7 @@ class PerQueueApiAuthorizationTestCase(TestCase):
         self.assertEqual(response.status_code, 404)
         self.assertNotIn(b"secret.txt", response.content)
 
-    # Writes
+    # 写入操作。
 
     def test_foreign_ticket_cannot_be_modified(self):
         self.login_staff()
@@ -596,10 +576,8 @@ class PerQueueApiAuthorizationTestCase(TestCase):
         )
 
     def test_ticket_creation_in_a_foreign_queue_is_rejected_by_the_serializer(self):
-        """Not one of the reported vectors: creation was already blocked, but by
-        TicketForm restricting its queue choices, which the serializer delegates
-        to. The relation is now narrowed at the serializer too, so the refusal no
-        longer depends on a form the API happens to reuse. Kept as a control.
+        """
+        创建原本已由 TicketForm 的队列选项限制拒绝，此处作为对照。序列化器现在也直接限制关联，避免 API 权限依赖偶然复用的表单。
         """
         self.login_staff()
         response = self.client.post(
@@ -618,9 +596,9 @@ class PerQueueApiAuthorizationTestCase(TestCase):
         self.assertFalse(Ticket.objects.filter(title="planted").exists())
 
     def test_ticket_cannot_be_merged_into_a_foreign_ticket(self):
-        """`merged_to` is a second relation pointing at a Ticket, so narrowing
-        `queue` alone would leave a way to write a reference into a queue the
-        user cannot reach, and to confirm a ticket is there."""
+        """
+        merged_to 也是 Ticket 关联，仅限制 queue 不够；否则仍可向不可访问队列写入工单引用并确认其存在。
+        """
         self.login_staff()
         response = self.client.patch(
             f"/api/tickets/{self.ticket_a.id}/",
@@ -632,7 +610,7 @@ class PerQueueApiAuthorizationTestCase(TestCase):
         self.ticket_a.refresh_from_db()
         self.assertIsNone(self.ticket_a.merged_to_id)
 
-    # Positive controls
+    # 允许访问的正向对照。
 
     def test_permitted_queue_is_still_reachable(self):
         self.login_staff()
@@ -650,13 +628,8 @@ class PerQueueApiAuthorizationTestCase(TestCase):
         self.assertEqual(response.status_code, 201, response.content)
 
     def test_api_and_ui_agree_on_a_ticket_assigned_outside_the_user_queues(self):
-        """A ticket assigned to the user is reachable whatever queue it lives
-        in, and both surfaces must say so.
-
-        `can_access_ticket()` always read that way, but `ticket_perm_check()`
-        tested the queue first and denied before the assignment branch could
-        run, so the branch was dead and the UI refused. Both now follow
-        can_access_ticket(), which is what the interface claimed all along.
+        """
+        分配给当前用户的工单应可访问，不受所属队列影响，界面与 API 必须一致。过去 ticket_perm_check() 先检查队列，导致 can_access_ticket() 的分配分支无效；现在统一遵循同一规则。
         """
         self.ticket_b.assigned_to = self.staff
         self.ticket_b.save()
@@ -670,8 +643,9 @@ class PerQueueApiAuthorizationTestCase(TestCase):
         )
 
     def test_an_unassigned_ticket_outside_the_user_queues_is_still_refused(self):
-        """The control for the test above: the assignment is what grants it, not
-        the widening itself."""
+        """
+        上项测试的对照：访问资格来自分配关系，而不是不受控的范围扩大。
+        """
         self.login_staff()
         ui = self.client.get(
             reverse("helpdesk:view", kwargs={"ticket_id": self.ticket_b.id}),
@@ -683,8 +657,9 @@ class PerQueueApiAuthorizationTestCase(TestCase):
         )
 
     def test_superuser_can_retrieve_the_followup_and_attachment(self):
-        """Proves the two 404s above are authorization decisions rather than a
-        mistyped URL: the same paths return 200 for an unrestricted account."""
+        """
+        使用无限制账号访问相同地址应返回 200，证明上方 404 来自权限判断，而非地址写错。
+        """
         self.client.login(username="root", password="pass")
         self.assertEqual(
             self.client.get(f"/api/followups/{self.followup_b.id}/").status_code, 200
@@ -707,15 +682,8 @@ class PerQueueApiAuthorizationTestCase(TestCase):
         self.assertEqual(response.status_code, 200, response.content)
 
     def test_api_and_ui_agree_on_a_public_submission_queue(self):
-        """`get_queues()` includes every queue that accepts public submissions,
-        but `can_access_queue()` does not, and it is the latter that the staff
-        views consult before serving a ticket. So a restricted account is denied
-        such a ticket in the UI, and the API has to deny it too rather than
-        following the wider helper.
-
-        Asserting both sides here rather than a bare status code: the point is
-        that they agree, whatever the project later decides that answer should
-        be.
+        """
+        get_queues() 包含允许公开提交的队列，can_access_queue() 则不会自动允许查看。工作人员界面与 API 必须遵循同一边界，因此同时断言两侧行为，而不只检查单个状态码。
         """
         public_queue = Queue.objects.create(
             title="Public", slug="pub", allow_public_submission=True
@@ -731,8 +699,9 @@ class PerQueueApiAuthorizationTestCase(TestCase):
         self.assertEqual(api.status_code, 404)
 
     def test_restricting_an_unknown_relation_raises(self):
-        """A renamed field must not quietly drop the restriction, which would
-        remove an authorization check with no signal at all."""
+        """
+        字段重命名不得静默丢失关联限制，否则会无提示地移除权限检查。
+        """
         from django.core.exceptions import ImproperlyConfigured
 
         from helpdesk.serializers import TicketSerializer
@@ -751,8 +720,9 @@ class PerQueueApiAuthorizationTestCase(TestCase):
         self.assertIn(self.ticket_b.id, ids)
 
     def test_nothing_changes_when_per_queue_permissions_are_disabled(self):
-        """The default configuration gives every staff member full access by
-        design, so the fix must not narrow it."""
+        """
+        默认配置允许所有工作人员访问全部内容，修复不应意外收紧这一预期行为。
+        """
         settings.HELPDESK_ENABLE_PER_QUEUE_STAFF_PERMISSION = False
         self.login_staff()
         response = self.client.get("/api/tickets/")

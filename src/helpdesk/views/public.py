@@ -1,10 +1,7 @@
 """
-django-helpdesk - A Django powered ticket tracker for small enterprise.
+django-helpdesk 公开端视图，例如面向非工作人员、无需认证的页面；具体限制由各视图及配置决定。
 
 (c) Copyright 2008-2026 Jutda. All Rights Reserved. See LICENSE for details.
-
-views/public.py - All public facing views, eg non-staff (no authentication
-                  required) views.
 """
 
 import logging
@@ -82,9 +79,9 @@ class BaseCreateTicketView(abstract_views.AbstractCreateTicketMixin, FormView):
     def get_initial(self):
         initial_data = super().get_initial()
 
-        # add pre-defined data for public ticket
+        # 为公开工单添加预定义数据。
         if hasattr(settings, "HELPDESK_PUBLIC_TICKET_QUEUE"):
-            # get the requested queue; return an error if queue not found
+            # 获取请求的队列，不存在时返回错误。
             try:
                 initial_data["queue"] = Queue.objects.get(
                     slug=settings.HELPDESK_PUBLIC_TICKET_QUEUE,
@@ -116,7 +113,7 @@ class BaseCreateTicketView(abstract_views.AbstractCreateTicketMixin, FormView):
     def form_valid(self, form):
         request = self.request
         if text_is_spam(form.cleaned_data["body"], request):
-            # This submission is spam. Let's not save it.
+            # 此提交被判定为垃圾内容，不予保存。
             return render(request, template_name="helpdesk/public_spam.html")
         else:
             ticket = form.save(
@@ -132,7 +129,7 @@ class BaseCreateTicketView(abstract_views.AbstractCreateTicketMixin, FormView):
                     )
                 )
             except ValueError:
-                # if someone enters a non-int string for the ticket
+                # 处理工单编号不是整数的输入。
                 return HttpResponseRedirect(reverse("helpdesk:home"))
 
 
@@ -162,8 +159,7 @@ class CreateTicketView(BaseCreateTicketView):
 
     def get_form(self, form_class=None):
         form = super().get_form(form_class)
-        # Add the CSS error class to the form in order to better see them in
-        # the page
+        # 为表单添加错误 CSS 类，使错误在页面中更明显。
         form.error_css_class = "text-danger"
         return form
 
@@ -265,7 +261,7 @@ class ViewTicket(TemplateView):
             )
         )
 
-        # Prepare context for rendering
+        # 准备模板渲染上下文。
         context = {
             "key": key,
             "mail": email,
@@ -299,7 +295,9 @@ class MyTickets(TemplateView):
 
 
 def change_language(request: HttpRequest) -> HttpResponse:
-    """Simple view that renders a change language form."""
+    """
+    渲染切换语言表单的简单视图。
+    """
 
     next = request.GET.get("return_to", "")
     return render(request, "helpdesk/public_change_language.html", {"next": next})

@@ -25,16 +25,8 @@ from helpdesk.user import HelpdeskUser
 
 
 def restrict_relation(serializer, field_name, queryset):
-    """Narrow a writable relation so it cannot reference an unreachable object.
-
-    The querysets below already stop reads and updates, because DRF resolves
-    both through `get_queryset()`. Creation is the remaining path: a POST names
-    a ticket or a follow-up by primary key, and without this the serializer
-    would accept one belonging to a queue the user cannot access.
-
-    Raises rather than returning quietly when the field is absent or is not a
-    relation. Skipping silently would drop an authorization check the moment a
-    field is renamed, which is the one failure mode this must not have.
+    """
+    收紧可写关联字段的查询集，防止引用无权访问的对象。读取和更新已由 get_queryset() 限制，但创建时客户端仍可能指定其他队列工单或处理记录的主键，必须限制序列化器关联。字段缺失或不再是关联时抛出异常，避免重命名后静默丢失权限检查。
     """
     target = getattr(serializer, "child", serializer)
     field = target.fields.get(field_name)
@@ -57,9 +49,7 @@ class ConservativePagination(PageNumberPagination):
 
 class UserTicketViewSet(viewsets.ReadOnlyModelViewSet):
     """
-    A list of all the tickets submitted by the current user
-
-    The view is paginated by default
+    返回当前用户提交的所有工单，默认分页。
     """
 
     serializer_class = PublicTicketListingSerializer
@@ -67,10 +57,7 @@ class UserTicketViewSet(viewsets.ReadOnlyModelViewSet):
     permission_classes: ClassVar[list] = [IsAuthenticated]
 
     def get_queryset(self):
-        # submitter_email and User.email are both unverified and both default to
-        # an empty value, so matching one against the other made every account
-        # without an address the submitter of every ticket without one. An
-        # address identifies nobody until it is non-empty on both sides.
+        # submitter_email 和 User.email 均未验证且默认可为空，直接比较会让无邮箱账号匹配所有无邮箱工单。两边非空后才有可用于关联的地址。
         email = self.request.user.email
         if not email:
             return Ticket.objects.none()
@@ -86,11 +73,7 @@ class UserTicketViewSet(viewsets.ReadOnlyModelViewSet):
 
 class TicketViewSet(viewsets.ModelViewSet):
     """
-    A viewset that provides the standard actions to handle Ticket
-
-    You can filter the tickets by status using the `status` query parameter. For example:
-
-    `/api/tickets/?status=Open,Resolved` will return all the tickets that are Open or Resolved.
+    提供工单标准操作的视图集。可用 status 查询参数按状态筛选，例如 /api/tickets/?status=Open,Resolved 返回待处理或已解决工单。
     """
 
     queryset = Ticket.objects.all()
@@ -101,7 +84,7 @@ class TicketViewSet(viewsets.ModelViewSet):
     def get_queryset(self):
         tickets = HelpdeskUser(self.request.user).accessible_tickets()
 
-        # filter by status
+        # 按状态筛选。
         status = self.request.query_params.get("status", None)
         if status:
             statuses = status.split(",") if status else []
@@ -125,15 +108,11 @@ class TicketViewSet(viewsets.ModelViewSet):
 
     def get_serializer(self, *args, **kwargs):
         serializer = super().get_serializer(*args, **kwargs)
-        # Stops a ticket being created in, or moved into, a queue the user was
-        # not granted.
+        # 防止在未授权队列中创建工单，或将工单移动到该队列。
         restrict_relation(
             serializer, "queue", HelpdeskUser(self.request.user).get_queues()
         )
-        # merged_to points at another Ticket, so it is a second way across the
-        # boundary: without this a restricted user can link one of their own
-        # tickets to a foreign one, which both confirms that ticket exists and
-        # writes a reference into it.
+        # merged_to 指向另一张工单，也可能跨越权限边界；若不限制，用户可将自己的工单关联到无权访问的工单，确认其存在并写入引用。
         restrict_relation(
             serializer,
             "merged_to",
@@ -187,18 +166,8 @@ class FollowUpAttachmentViewSet(viewsets.ModelViewSet):
 
 
 class CreateUserView(CreateModelMixin, GenericViewSet):
-    """Create a user account.
-
-    `IsAdminUser` only tests `is_staff`, the flag granting entry to the admin
-    site, never the right to create an account. On its own it leaves this
-    endpoint more permissive than `/admin/auth/user/add/`, which refuses the
-    same request from a staff member lacking `auth.add_user`.
-
-    `DjangoModelPermissions` adds that check. It derives the permission from
-    the queryset's model, so a project substituting its own AUTH_USER_MODEL is
-    covered without naming `auth.add_user` here. Both classes are required:
-    the model permission alone would open the endpoint to any account holding
-    it, staff or not.
+    """
+    创建用户账号。IsAdminUser 仅检查 is_staff，不代表具有创建账号权限，单独使用会比后台用户创建页面更宽松。DjangoModelPermissions 根据查询集模型检查新增权限，兼容自定义 AUTH_USER_MODEL。两项均需保留，避免仅持模型权限的非工作人员也能创建账号。
     """
 
     queryset = get_user_model().objects.all()

@@ -1,10 +1,8 @@
 """
-django-helpdesk - A Django powered ticket tracker for small enterprise.
+django-helpdesk：基于 Django 的企业工单系统。
+create_usersettings.py：为尚无服务台设置的用户创建设置记录。详见 LICENSE。
 
 See LICENSE for details.
-
-create_usersettings.py - Easy way to create helpdesk-specific settings for
-users who don't yet have them.
 """
 
 from django.contrib.auth import get_user_model
@@ -17,7 +15,9 @@ User = get_user_model()
 
 
 class Command(BaseCommand):
-    """create_usersettings command"""
+    """
+    创建用户设置的管理命令。
+    """
 
     help = _(
         "Check for user without django-helpdesk UserSettings "
@@ -27,6 +27,8 @@ class Command(BaseCommand):
     )
 
     def handle(self, *args, **options):
-        """handle command line"""
+        """
+        处理命令行调用。
+        """
         for u in User.objects.all():
             UserSettings.objects.get_or_create(user=u)

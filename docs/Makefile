@@ -1,13 +1,13 @@
-# Makefile for Sphinx documentation
+# Sphinx 文档构建的 Makefile。
 #
 
-# You can set these variables from the command line.
+# 这些变量可通过命令行设置。
 SPHINXOPTS    =
 SPHINXBUILD   = sphinx-build
 PAPER         =
 BUILDDIR      = .
 
-# Internal variables.
+# 内部变量。
 PAPEROPT_a4     = -D latex_paper_size=a4
 PAPEROPT_letter = -D latex_paper_size=letter
 ALLSPHINXOPTS   = -d $(BUILDDIR)/doctrees $(PAPEROPT_$(PAPER)) $(SPHINXOPTS) .

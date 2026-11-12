@@ -22,7 +22,7 @@ def _ticket(queue, status, modified_weeks_ago):
         status=status,
         due_date=timezone.now() + timedelta(weeks=1),
     )
-    # Ticket.save() overwrites modified; bypass it to set the age we want
+    # Ticket.save() 会覆盖 modified；绕过它以设置测试所需的工单时间。
     Ticket.objects.filter(pk=t.pk).update(
         modified=timezone.now() - timedelta(weeks=modified_weeks_ago)
     )
@@ -38,9 +38,7 @@ class KanbanClosedTicketFilterTests(TestCase):
 
     def test_recent_closed_ticket_is_shown(self):
         """
-        Tests HELPDESK_KANBAN_DEFAULT_RENDER_CLOSED_TICKETS_WEEKS
-        Check if ticket modified within 2 weeks does show
-        as it should. (2 < 6)
+        测试看板已关闭工单显示周数：最近两周修改的工单应显示，因为 2 小于 6。
         """
         t = _ticket(self.queue, Ticket.CLOSED_STATUS, modified_weeks_ago=2)
         with mock.patch.object(
@@ -51,9 +49,7 @@ class KanbanClosedTicketFilterTests(TestCase):
 
     def test_stale_closed_ticket_is_hidden(self):
         """
-        Tests HELPDESK_KANBAN_DEFAULT_RENDER_CLOSED_TICKETS_WEEKS
-        Check if closed ticket modified 8 weeks ago doesn't show
-        as it should. (8 > 6)
+        测试看板已关闭工单显示周数：八周前修改的已关闭工单不应显示，因为 8 大于 6。
         """
         t = _ticket(self.queue, Ticket.CLOSED_STATUS, modified_weeks_ago=8)
         with mock.patch.object(
@@ -64,9 +60,7 @@ class KanbanClosedTicketFilterTests(TestCase):
 
     def test_stale_duplicate_ticket_is_hidden(self):
         """
-        Tests HELPDESK_KANBAN_DEFAULT_RENDER_CLOSED_TICKETS_WEEKS
-        Check if duplicate ticket modified 8 weeks ago doesn't show
-        as it should. (8 > 6)
+        测试看板已关闭工单显示周数：八周前修改的重复工单不应显示，因为 8 大于 6。
         """
         t = _ticket(self.queue, Ticket.DUPLICATE_STATUS, modified_weeks_ago=8)
         with mock.patch.object(
@@ -77,8 +71,7 @@ class KanbanClosedTicketFilterTests(TestCase):
 
     def test_disabled_filter_shows_stale_closed_ticket(self):
         """
-        Tests HELPDESK_KANBAN_DEFAULT_RENDER_CLOSED_TICKETS_WEEKS
-        All tickets show when this setting is disabled (0).
+        关闭周数筛选（设为 0）时，显示所有工单。
         """
         t = _ticket(self.queue, Ticket.CLOSED_STATUS, modified_weeks_ago=8)
         with mock.patch.object(

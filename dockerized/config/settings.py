@@ -1,25 +1,21 @@
 """
-Django settings for django-helpdesk demodesk project.
-
-For more information on this file, see
-https://docs.djangoproject.com/en/1.11/topics/settings/
-
-For the full list of settings and their values, see
-https://docs.djangoproject.com/en/1.11/ref/settings/
+django-helpdesk 演示项目的 Django 配置。
+配置说明：https://docs.djangoproject.com/en/1.11/topics/settings/
+完整配置项：https://docs.djangoproject.com/en/1.11/ref/settings/
 """
 
 import os
 
 from django.core.exceptions import ImproperlyConfigured
 
-# Build paths inside the project like this: os.path.join(BASE_DIR, ...)
+# 以 os.path.join(BASE_DIR, ...) 的形式构建项目内部路径。
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
-# Quick-start development settings - unsuitable for production
-# See https://docs.djangoproject.com/en/1.11/howto/deployment/checklist/
+# 快速开发配置，不适用于生产环境。
+# 部署检查清单：https://docs.djangoproject.com/en/1.11/howto/deployment/checklist/
 
-# Read SECRET_KEY from DJANGO_HELPDESK_SECRET_KEY env var
+# 从环境变量 DJANGO_HELPDESK_SECRET_KEY 读取 SECRET_KEY。
 try:
     SECRET_KEY = os.environ["DJANGO_HELPDESK_SECRET_KEY"]
 except KeyError:
@@ -27,7 +23,7 @@ except KeyError:
         "DJANGO_HELPDESK_SECRET_KEY environment variable is not set"
     ) from None
 
-# SECURITY WARNING: don't run with debug turned on in production!
+# 安全提醒：生产环境不要开启调试模式。
 DEBUG = False
 
 ALLOWED_HOSTS = os.environ.get(
@@ -38,7 +34,7 @@ SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 SESSION_COOKIE_SECURE = True
 CSRF_COOKIE_SECURE = True
 
-# Application definition
+# 应用配置
 
 INSTALLED_APPS = [
     "django.contrib.admin",
@@ -49,21 +45,21 @@ INSTALLED_APPS = [
     "django.contrib.staticfiles",
     "django.contrib.sites",
     "django.contrib.humanize",
-    "helpdesk",  # This is us!
-    "rest_framework",  # required for the API
+    "helpdesk",  # 注册本项目的应用。
+    "rest_framework",  # API 所需的应用。
 ]
 
-# Default teams mode to disabled unless overridden by an environment variable set to "false"
+# 团队模式的默认值由下方环境变量表达式控制；请以实际表达式为准。
 HELPDESK_TEAMS_MODE_ENABLED = (
     os.getenv("HELPDESK_TEAMS_MODE_ENABLED", "false").lower() == "true"
 )
 if HELPDESK_TEAMS_MODE_ENABLED:
     INSTALLED_APPS.extend(
         [
-            "account",  # Required by pinax-teams
-            "pinax.invitations",  # required by pinax-teams
-            "pinax.teams",  # team support
-            "reversion",  # required by pinax-teams
+            "account",  # pinax-teams 所需的应用。
+            "pinax.invitations",  # pinax-teams 所需的应用。
+            "pinax.teams",  # 团队支持
+            "reversion",  # pinax-teams 所需的应用。
         ]
     )
 
@@ -101,11 +97,8 @@ TEMPLATES = [
 WSGI_APPLICATION = "dockerized.config.wsgi.application"
 
 
-# django-helpdesk configuration settings
-# You can override django-helpdesk's defaults by redefining them here.
-# To see what settings are available, see the docs/configuration.rst
-# file for more information.
-# Some common settings are below.
+# django-helpdesk 配置。
+# 可在这里重新定义配置项，覆盖默认值。完整列表见 docs/configuration.rst；下方列出常用设置。
 
 HELPDESK_DEFAULT_SETTINGS = {
     "use_email_as_submitter": os.environ.get("HELPDESK_USE_EMAIL_AS_SUBMITTER", "True")
@@ -119,7 +112,7 @@ HELPDESK_DEFAULT_SETTINGS = {
     "tickets_per_page": os.environ.get("HELPDESK_TICKETS_PER_PAGE", "25"),
 }
 
-# Should the public web portal be enabled?
+# 是否启用公开网页门户？
 HELPDESK_VIEW_A_TICKET_PUBLIC = (
     os.environ.get("HELPDESK_VIEW_A_TICKET_PUBLIC", "True") == "True"
 )
@@ -127,18 +120,17 @@ HELPDESK_SUBMIT_A_TICKET_PUBLIC = (
     os.environ.get("HELPDESK_SUBMIT_A_TICKET_PUBLIC", "True") == "True"
 )
 
-# Should the Kanban board be enabled?
+# 是否启用看板？
 HELPDESK_KANBAN_ENABLED = os.environ.get("HELPDESK_KANBAN_ENABLED", "True") == "True"
 
-# Should the Knowledgebase be enabled?
+# 是否启用知识库？
 HELPDESK_KB_ENABLED = os.environ.get("HELPDESK_KB_ENABLED", "True") == "True"
 
 HELPDESK_TICKETS_TIMELINE_ENABLED = (
     os.environ.get("HELPDESK_TICKETS_TIMELINE_ENABLED", "True") == "True"
 )
 
-# Instead of showing the public web portal first,
-# we can instead redirect users straight to the login page.
+# 可将用户直接重定向至登录页，而不是先显示公开门户。
 HELPDESK_REDIRECT_TO_LOGIN_BY_DEFAULT = (
     os.environ.get("HELPDESK_REDIRECT_TO_LOGIN_BY_DEFAULT", "False") == "True"
 )
@@ -147,7 +139,7 @@ LOGIN_REDIRECT_URL = "helpdesk:home"
 
 
 DATABASES = {
-    # Setup postgresql db with postgres as host and db name and read password from env var
+    # 配置 PostgreSQL，主机名和数据库名为 postgres，密码从环境变量读取。
     "default": {
         "ENGINE": "django.db.backends.postgresql",
         "NAME": os.environ.get("POSTGRES_DB", "postgres"),
@@ -159,21 +151,18 @@ DATABASES = {
 }
 
 
-# Sites
-# - this allows hosting of more than one site from a single server,
-#   in practice you can probably just leave this default if you only
-#   host a single site, but read more in the docs:
+# 站点配置：支持同一服务器托管多个站点；仅托管一个站点时通常保留默认值即可。
 # https://docs.djangoproject.com/en/1.11/ref/contrib/sites/
 
 SITE_ID = 1
 
 
-# Sessions
+# 会话配置
 # https://docs.djangoproject.com/en/1.11/topics/http/sessions
 
-SESSION_COOKIE_AGE = 86400  # = 1 day
+SESSION_COOKIE_AGE = 86400  # 等于 1 天。
 
-# Password validation
+# 密码校验
 # https://docs.djangoproject.com/en/1.11/ref/settings/#auth-password-validators
 
 AUTH_PASSWORD_VALIDATORS = [
@@ -191,11 +180,10 @@ AUTH_PASSWORD_VALIDATORS = [
     },
 ]
 
-# Email
+# 邮件配置
 # https://docs.djangoproject.com/en/1.11/topics/email/
 
-# This demo uses the console backend, which simply prints emails to the console
-# rather than actually sending them out.
+# 演示使用控制台邮件后端，只在控制台打印邮件，不实际发送。
 DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL", "example@example.com")
 SERVER_EMAIL = os.environ.get("SERVER_EMAIL", "example@example.com")
 
@@ -212,13 +200,11 @@ if os.environ.get("EMAIL_HOST", None):
 else:
     EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
 
-# Internationalization
+# 国际化配置
 # https://docs.djangoproject.com/en/1.11/topics/i18n/
 
-# By default, django-helpdesk uses en, but other languages are also available.
-# The most complete translations are: es-MX, ru, zh-Hans
-# Contribute to our translations via Transifex if you can!
-# See CONTRIBUTING.rst for more info.
+# django-helpdesk 原始默认语言是 en，也支持其他语言。
+# 原文列出的较完整翻译包括 es-MX、ru、zh-Hans。可通过 Transifex 贡献翻译，详情见 CONTRIBUTING.rst。
 LANGUAGE_CODE = "en-US"
 
 TIME_ZONE = "UTC"
@@ -229,7 +215,7 @@ USE_I18N = True
 USE_TZ = True
 
 
-# Static files (CSS, JavaScript, Images)
+# 静态文件：CSS、JavaScript 和图片。
 # https://docs.djangoproject.com/en/1.11/howto/static-files/
 def normpath(*args):
     return os.path.normpath(os.path.abspath(os.path.join(*args)))
@@ -242,13 +228,11 @@ STATIC_ROOT = os.environ.get(
 STATIC_URL = os.environ.get("DJANGO_HELPDESK_STATIC_URL", "/static/")
 
 
-# MEDIA_ROOT is where media uploads are stored.
-# We set this to a directory to host file attachments created
-# with tickets.
+# MEDIA_ROOT 指定上传文件保存目录，这里用于存放工单附件。
 MEDIA_URL = "/media/"
 MEDIA_ROOT = "/data/media"
 
-# for Django 3.2+, set default for autofields:
+# Django 3.2 及以上版本：设置自动主键字段的默认类型。
 DEFAULT_AUTO_FIELD = "django.db.models.AutoField"
 
 LOGGING = {
@@ -262,7 +246,7 @@ LOGGING = {
     "loggers": {
         "django": {
             "handlers": ["console"],
-            "level": "ERROR",  # Change to 'DEBUG' if you want to print all debug messages as well
+            "level": "ERROR",  # 若需输出所有调试消息，将日志级别改为 DEBUG。
             "propagate": True,
         },
     },

@@ -1,4 +1,6 @@
-"""UItility functions facilitate making unit testing easier and less brittle."""
+"""
+提供辅助函数，使单元测试更易编写且不易因细节变化而失效。
+"""
 
 from __future__ import annotations
 
@@ -24,13 +26,9 @@ from PIL import Image
 
 def strip_accents(text):
     """
-    Strip accents from input String. (only works on Python 3
-
-    :param text: The input string.
-    :type text: String.
-
-    :returns: The processed String.
-    :rtype: String.
+    移除输入字符串中的重音符号，仅支持 Python 3。
+    :param text: 输入字符串。
+    :return: 处理后的字符串。
     """
     text = unicodedata.normalize("NFD", text)
     text = text.encode("ascii", "ignore")
@@ -40,13 +38,9 @@ def strip_accents(text):
 
 def text_to_id(text):
     """
-    Convert input text to id.
-
-    :param text: The input string.
-    :type text: String.
-
-    :returns: The processed String.
-    :rtype: String.
+    将输入文本转换为标识。
+    :param text: 输入字符串。
+    :return: 转换后的字符串。
     """
     text = strip_accents(text.lower())
     text = re.sub("[ ]+", "_", text)
@@ -62,13 +56,10 @@ def get_random_string(length: int = 16) -> str:
 
 def generate_random_image(image_format, array_dims):
     """
-    Creates an image from a random array.
-
-    :param image_format: An image format (PNG or JPEG).
-    :param array_dims: A tuple with array dimensions.
-
-    :returns: A byte string with encoded image
-    :rtype: bytes
+    根据随机数组创建图片。
+    :param image_format: PNG 或 JPEG。
+    :param array_dims: 数组维度元组。
+    :return: 图片编码后的字节串。
     """
     image_bytes = randint(low=0, high=255, size=array_dims, dtype="uint8")
     io = BytesIO()
@@ -79,22 +70,15 @@ def generate_random_image(image_format, array_dims):
 
 def get_random_image(image_format: str = "PNG", size: int = 5):
     """
-    Returns a random image.
-
-    Args:
-      image_format: An image format (PNG or JPEG).
-
-    Returns:
-      A string with encoded image
+    返回随机图片。
+    image_format 为 PNG 或 JPEG；返回编码后的图片内容。
     """
     return generate_random_image(image_format, (size, size, 3))
 
 
 def get_fake(provider: str, locale: str = "en_US", min_length: int = 5) -> Any:
     """
-    Generates a random string, float, integer etc based on provider
-    Provider can be "text', 'sentence', "word"
-      e.g. `get_fake('name')` ==> 'Buzz Aldrin'
+    根据 provider 生成随机字符串、浮点数或整数等；支持 text、sentence、word 等，例如 get_fake('name') 返回 Buzz Aldrin。
     """
     string = factory.Faker(provider).evaluate(
         {},
@@ -116,9 +100,7 @@ def get_fake(provider: str, locale: str = "en_US", min_length: int = 5) -> Any:
 
 def get_fake_html(locale: str = "en_US", wrap_in_body_tag=True) -> Any:
     """
-    Generates a random string, float, integer etc based on provider
-    Provider can be "text', 'sentence',
-      e.g. `get_fake('name')` ==> 'Buzz Aldrin'
+    根据 provider 生成随机内容，例如 text、sentence；get_fake('name') 可生成 Buzz Aldrin。
     """
     html = factory.Faker("sentence").evaluate(
         {},
@@ -157,13 +139,12 @@ def generate_email_address(
     last_name_override: str | None = None,
 ) -> tuple[str, str, str, str]:
     """
-    Generate an RFC 2822 email address
-
-    :param locale: change this to generate locale specific names
-    :param use_short_email: defaults to false. If true then does not include real name in email address
-    :param real_name_format: pass a different format if different than "{last_name}, {first_name}"
-    :param last_name_override: override the fake name if you want some special characters in the last name
-    :returns <RFC2822 formatted email for header>, <short email address>, <first name>, <last_name
+    生成符合 RFC 2822 的邮箱地址。
+    :param locale: 姓名所用语言区域。
+    :param use_short_email: True 时地址中不含真实姓名，默认 False。
+    :param real_name_format: 姓名格式，默认 {last_name}, {first_name}。
+    :param last_name_override: 自定义姓氏，可用于测试特殊字符。
+    :return: 邮件头格式地址、短邮箱、名、姓。
     """
     fake = faker.Faker(locale=locale)
     first_name = fake.first_name()
@@ -173,13 +154,13 @@ def generate_email_address(
         if use_short_email
         else real_name_format.format(first_name=first_name, last_name=last_name)
     )
-    # Add a random string to ensure we do not generate a real domain name
+    # 添加随机字符串，避免生成真实域名。
     email_address = "{}.{}@{}".format(
         first_name.replace(" ", "").encode("ascii", "ignore").lower().decode(),
         last_name.replace(" ", "").encode("ascii", "ignore").lower().decode(),
         get_random_string(5) + fake.domain_name(),
     )
-    # format email address for RFC 2822 and return
+    # 按 RFC 2822 格式化邮箱地址并返回。
     return (
         email.utils.formataddr((real_name, email_address)),
         email_address,
@@ -192,10 +173,9 @@ def generate_file_mime_part(
     locale: str = "en_US", filename: str | None = None, content: str | None = None
 ) -> Message:
     """
-
-    :param locale: change this to generate locale specific file name and attachment content
-    :param filename: pass a file name if you want to specify a specific name otherwise a random name will be generated
-    :param content: pass a string value if you want have specific content otherwise a random string will be generated
+    :param locale: 文件名和附件内容使用的语言区域。
+    :param filename: 指定文件名，未提供时随机生成。
+    :param content: 指定内容，未提供时生成随机字符串。
     """
     part = MIMEBase("application", "octet-stream")
     part.set_payload(
@@ -212,10 +192,9 @@ def generate_executable_mime_part(
     locale: str = "en_US", filename: str | None = None, content: str | None = None
 ) -> Message:
     """
-
-    :param locale: change this to generate locale specific file name and attachment content
-    :param filename: pass a file name if you want to specify a specific name otherwise a random name will be generated
-    :param content: pass a string value if you want have specific content otherwise a random string will be generated
+    :param locale: 文件名和附件内容使用的语言区域。
+    :param filename: 指定文件名，未提供时随机生成。
+    :param content: 指定内容，未提供时生成随机字符串。
     """
     part = MIMEBase("application", "vnd.microsoft.portable-executable")
     part.set_payload(
@@ -234,9 +213,8 @@ def generate_image_mime_part(
     disposition_primary_type: str = "attachment",
 ) -> Message:
     """
-
-    :param locale: change this to generate locale specific file name and attachment content
-    :param filename: pass a file name if you want to specify a specific name otherwise a random name will be generated
+    :param locale: 文件名与附件内容的语言区域。
+    :param filename: 指定文件名，未提供时随机生成。
     """
     part = MIMEImage(generate_random_image(image_format="JPEG", array_dims=(200, 200)))
     # part.set_payload(get_fake("text", locale=locale, min_length=1024))
@@ -253,12 +231,10 @@ def generate_email_list(
     address_cnt: int = 3, locale: str = "en_US", use_short_email: bool = False
 ) -> str:
     """
-    Generates a list of email addresses formatted for email headers on a Mime part
-
-    :param address_cnt: the number of email addresses to string together
-    :param locale: change this to generate locale specific "real names" and subject
-    :param use_short_email: produces a email address without "real name" if True
-
+    生成用于 MIME 邮件头的邮箱地址列表。
+    :param address_cnt: 地址数量。
+    :param locale: 真实姓名及主题的语言区域。
+    :param use_short_email: True 时省略真实姓名。
     """
     email_address_list = [
         generate_email_address(locale, use_short_email=use_short_email)[0]
@@ -271,12 +247,10 @@ def add_simple_email_headers(
     message: Message, locale: str = "en_US", use_short_email: bool = False
 ) -> tuple[tuple[str, str], tuple[str, str]]:
     """
-    Adds the key email headers to a Mime part
-
-    :param message: the Mime part to add headers to
-    :param locale: change this to generate locale specific "real names" and subject
-    :param use_short_email: produces a "To" or "From" that is only the email address if True
-
+    为 MIME 部分添加关键邮件头。
+    :param message: 待添加邮件头的 MIME 部分。
+    :param locale: 姓名及主题语言区域。
+    :param use_short_email: True 时 To、From 仅含邮箱地址。
     """
     to_meta = generate_email_address(locale, use_short_email=use_short_email)
     from_meta = generate_email_address(locale, use_short_email=use_short_email)
@@ -293,11 +267,10 @@ def generate_mime_part(
     body: str | None = None,
 ) -> Message | None:
     """
-    Generates a mime part of the specified type
-
-    :param locale: change this to generate locale specific strings
-    :param text_type: options are plain, html, image (attachment), file (attachment)
-    :param body: if provided then will be added to the plain mime part only
+    生成指定类型的 MIME 部分。
+    :param locale: 随机字符串语言区域。
+    :param text_type: plain、html、image（附件）或 file（附件）。
+    :param body: 提供时仅加入纯文本部分。
     """
     if "plain" == part_type:
         if body is None:
@@ -325,13 +298,12 @@ def generate_multipart_email(
     body: str | None = None,
 ) -> tuple[Message, tuple[str, str], tuple[str, str]]:
     """
-    Generates an email including headers with the defined multiparts
-
-    :param locale:
-    :param type_list: options are plain, html, image (attachment), file (attachment), and executable (.exe attachment)
-    :param sub_type: multipart sub type that defaults to "mixed" if not specified
-    :param use_short_email: produces a "To" or "From" that is only the email address if True
-    :param body: if provided then will be added to the plain mime part only
+    生成含邮件头及指定多部分内容的邮件。
+    :param locale: 语言区域。
+    :param type_list: plain、html、image、file、executable（.exe 附件）等。
+    :param sub_type: multipart 子类型，默认 mixed。
+    :param use_short_email: True 时 To、From 仅含邮箱地址。
+    :param body: 提供时仅加入纯文本部分。
     """
     if type_list is None:
         type_list = ["plain", "html", "image"]
@@ -350,7 +322,7 @@ def generate_text_email(
     body: str | None = None,
 ) -> tuple[Message, tuple[str, str], tuple[str, str]]:
     """
-    Generates an email including headers
+    生成包含邮件头的邮件。
     """
     if body is None:
         body = get_fake("text", locale=locale, min_length=1024)
@@ -365,7 +337,7 @@ def generate_html_email(
     locale: str = "en_US", use_short_email: bool = False
 ) -> tuple[Message, tuple[str, str], tuple[str, str]]:
     """
-    Generates an email including headers
+    生成包含邮件头的邮件。
     """
     body = get_fake_html(locale=locale)
     msg = MIMEText(body)
@@ -383,13 +355,12 @@ def generate_email_with_subject(
     html_body: str | None = None,
 ) -> tuple[Message, tuple[str, str], tuple[str, str]]:
     """
-    Generates an email with a specified subject, and optional plain and HTML bodies.
-
-    :param subject: The desired subject for the email.
-    :param locale: Change this to generate locale-specific "real names" and body content.
-    :param use_short_email: Produces a "To" or "From" that is only the email address if True.
-    :param body: Optional plain text body for the email. If None, a fake text body is generated.
-    :param html_body: Optional HTML body for the email. If None and a plain body is used, a fake HTML body is generated.
+    生成指定主题、可选纯文本与 HTML 正文的邮件。
+    :param subject: 邮件主题。
+    :param locale: 姓名和正文使用的语言区域。
+    :param use_short_email: True 时 To、From 仅含邮箱。
+    :param body: 可选纯文本正文，None 时生成随机正文。
+    :param html_body: 可选 HTML 正文，None 且有纯文本正文时生成随机 HTML。
     """
     from_meta = generate_email_address(locale, use_short_email=use_short_email)
     to_meta = generate_email_address(locale, use_short_email=use_short_email)
@@ -404,7 +375,7 @@ def generate_email_with_subject(
         msg = MIMEText(body, "plain")
     elif body is None and html_body is not None:
         msg = MIMEText(html_body, "html")
-    else:  # Both body and html_body are provided
+    else:  # body 与 html_body 均已提供。
         msg = MIMEMultipart("alternative")
         msg.attach(MIMEText(body, "plain"))
         msg.attach(MIMEText(html_body, "html"))

@@ -47,7 +47,9 @@ class QueryTests(TestCase):
         self.ticket2.save()
 
     def loginUser(self, is_staff=True):
-        """Create a staff user and login"""
+        """
+        创建工作人员账号并登录。
+        """
         User = get_user_model()
         self.user = User.objects.create(
             username="User_1",
@@ -188,8 +190,9 @@ class QueryTests(TestCase):
         )
 
     def test_query_rejects_unallowed_filtering_key(self):
-        """A staff user must not be able to filter on arbitrary related-model
-        fields (e.g. another user's password hash) via `filtering`."""
+        """
+        工作人员不得通过 filtering 筛选任意关联模型字段，例如其他用户密码哈希。
+        """
         self.loginUser()
         query = query_to_base64(
             {"filtering": {"assigned_to__password__startswith": "pbkdf2"}}
@@ -218,9 +221,9 @@ class QueryTests(TestCase):
         self.assertEqual(response.status_code, 400)
 
     def test_query_rejects_unallowed_sorting_key_on_timeline(self):
-        """Regression test: unlike datatables_ticket_list, timeline_ticket_list
-        has no second, allowlisted order_by() to neutralize an injected sort,
-        so __run__ itself must reject it."""
+        """
+        回归测试：时间线没有 DataTables 的第二次允许列表排序来抵消注入，因此 __run__ 本身必须拒绝非法排序。
+        """
         self.loginUser()
         query = query_to_base64({"sorting": "queue__email_box_pass"})
         response = self.client.get(

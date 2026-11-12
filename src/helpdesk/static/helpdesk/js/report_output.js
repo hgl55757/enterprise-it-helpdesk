@@ -40,7 +40,7 @@
 
   const myChart = new Chart(ctx, { type: data.charttype, data, options })
 
-  // Download chart to image
+  // 将图表下载为图片。
   document.getElementById('chartToPng').addEventListener('click', () => {
     const image = myChart.toBase64Image()
     const link = document.createElement('a')

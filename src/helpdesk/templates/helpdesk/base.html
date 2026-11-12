@@ -8,7 +8,7 @@
     <html lang="{{ LANGUAGE_CODE }}">
       <head>
         <title>
-          {% block helpdesk_title %}Helpdesk{% endblock helpdesk_title %} :: {% translate "Powered by django-helpdesk" %}
+          {% block helpdesk_title %}{% translate "Helpdesk" %}{% endblock helpdesk_title %} :: {% translate "Powered by django-helpdesk" %}
         </title>
         {% include "helpdesk/base-head.html" %}
         {% block helpdesk_head %}

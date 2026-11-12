@@ -1,13 +1,5 @@
 """
-Attachments come from unauthenticated third parties: anyone can email a queue
-or use the public ticket form. They are linked straight from the ticket page and
-served inline by the web server, which derives the content type from the file
-extension, so an attachment stored as .html executes its own markup and script
-in the browser of the staff member who opens it while triaging the ticket.
-
-Two things keep that shut, and both are tested here:
-  * the inbound email HTML body is stored as .txt / text/plain
-  * .htm and .html are not on the default extension allowlist
+附件可来自未认证的邮件发送者或公开表单，直接按扩展名内联提供 .html 会让工作人员打开时执行脚本。验证两点：入站邮件 HTML 正文以 .txt 保存；默认扩展名允许列表不含 .htm 和 .html。
 """
 
 import logging
@@ -27,7 +19,9 @@ logger = logging.getLogger("helpdesk")
 
 
 def build_email(sender, recipient, subject, html_body, attachment=None):
-    """A multipart/alternative email, optionally carrying a named attachment."""
+    """
+    构造 multipart/alternative 邮件，可选带命名附件。
+    """
     from email.message import EmailMessage
 
     message = EmailMessage()
@@ -65,8 +59,9 @@ class ExtensionAllowlistTestCase(TestCase):
 
 
 class PublicFormAttachmentTestCase(TestCase):
-    """The public ticket form is the shortest path to a stored attachment: no
-    email infrastructure and no account needed."""
+    """
+    公开表单无需邮箱基础设施或账号，是测试附件存储的最短路径。
+    """
 
     def setUp(self):
         self.queue = Queue.objects.create(
@@ -92,7 +87,7 @@ class PublicFormAttachmentTestCase(TestCase):
 
     def test_anonymous_user_cannot_attach_html(self):
         response = self.submit("payload.html")
-        self.assertEqual(response.status_code, 200)  # form redisplayed, not a redirect
+        self.assertEqual(response.status_code, 200)  # 重新显示表单，而不是重定向。
         self.assertFalse(FollowUpAttachment.objects.exists())
         self.assertFalse(Ticket.objects.exists())
 
@@ -125,20 +120,19 @@ class InboundEmailAttachmentTestCase(TestCase):
         attachment = FollowUpAttachment.objects.get()
         self.assertEqual(attachment.filename, HTML_EMAIL_ATTACHMENT_FILENAME)
         self.assertTrue(attachment.filename.endswith(".txt"))
-        # The stored extension is what the web server keys off, so that is what
-        # has to be inert. mime_type is only a record of what the bytes are, and
-        # what the sanitized preview keys off.
+        # 存储扩展名决定服务器响应行为，必须保证它不执行 HTML；mime_type 只记录内容并用于安全预览。
         self.assertFalse(attachment.file.name.lower().endswith((".htm", ".html")))
         self.assertEqual(attachment.mime_type, "text/html")
-        # The body is kept verbatim, it just is not served as markup any more.
+        # 原始正文完整保留，只是不再作为 HTML 标记提供。
         attachment.file.open("rb")
         content = attachment.file.read().decode("utf-8")
         attachment.file.close()
         self.assertIn(PAYLOAD, content)
 
     def test_html_named_mime_attachment_is_dropped_but_ticket_survives(self):
-        """A sender naming their own part "resume.html" must not get it stored,
-        and that rejection must not cost us the ticket or the other parts."""
+        """
+        发送者自行命名 resume.html 的附件不得保存，但拒绝该附件不应导致工单或其他部分丢失。
+        """
         extract_email_metadata(
             build_email(
                 "attacker@example.com",
@@ -154,5 +148,5 @@ class InboundEmailAttachmentTestCase(TestCase):
         stored = {a.filename for a in FollowUpAttachment.objects.all()}
         self.assertNotIn("resume.html", stored)
         self.assertFalse(any(n.lower().endswith((".htm", ".html")) for n in stored))
-        # The auto-generated body attachment is still there.
+        # 自动生成的正文附件仍存在。
         self.assertIn(HTML_EMAIL_ATTACHMENT_FILENAME, stored)

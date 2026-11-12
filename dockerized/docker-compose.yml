@@ -1,4 +1,4 @@
-# Define named volumes
+# 定义命名数据卷。
 volumes:
   caddy_data:
   caddy_config:

@@ -1,8 +1,5 @@
 """
-django-helpdesk - A Django powered ticket tracker for small enterprise.
-
-templatetags/load_helpdesk_settings.py - returns the settings as defined in
-                                    django-helpdesk/helpdesk/settings.py
+返回 django-helpdesk/helpdesk/settings.py 中定义的配置，供模板使用。
 """
 
 from django.template import Library

@@ -10,8 +10,7 @@ from .helpers import get_staff_user
 
 class ReportIndexViewTests(TestCase):
     """
-    Test suite for the main Reports view which shows basic kpi stats and
-    options to generate any report.
+    报表主页测试：显示基本 KPI 统计和生成报表的选项。
     """
 
     @classmethod
@@ -19,7 +18,7 @@ class ReportIndexViewTests(TestCase):
         cls.template = "helpdesk/report_index.html"
         cls.url = reverse("helpdesk:report_index")
         cls.user = get_staff_user()
-        # Create one queue and one ticket
+        # 创建一个队列和一张工单。
         cls.queue = Queue.objects.create(title="Accounts", slug="accounts")
         cls.open_ticket = Ticket.objects.create(
             title="Account locked",
@@ -32,20 +31,20 @@ class ReportIndexViewTests(TestCase):
         self.assertEqual(match.url_name, "report_index")
 
     def test_anonymous_user_cannot_access(self):
-        # Act
+        # 执行操作。
         r = self.client.get(self.url)
 
-        # Assert
+        # 检查结果。
         self.assertEqual(r.status_code, HTTPStatus.FOUND)
         self.assertRedirects(r, reverse("helpdesk:login") + "?next=/reports/")
 
     def test_report_index_url_works(self):
-        # Act: Alice our support staff logs in
+        # 操作：支持人员 Alice 登录。
         self.client.force_login(self.user)
 
         r = self.client.get(self.url)
 
-        # Assert
+        # 检查结果。
         self.assertEqual(r.status_code, HTTPStatus.OK)
         self.assertTemplateUsed(r, self.template)
         self.assertContains(r, "Reports")

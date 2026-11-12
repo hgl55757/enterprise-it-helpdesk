@@ -20,13 +20,13 @@ from helpdesk.user import HelpdeskUser
 
 User = get_user_model()
 
-# Match #42 style ticket references but skip HTML like &#39;
+# 匹配 #42 形式的工单引用，跳过 &#39; 一类 HTML 实体。
 TICKET_REF_RE = re.compile(r"(?:[^&]|\b|^)#(\d+)\b")
 
 
 def create_ticket_backlinks(source_ticket, followup, user=None):
     if not helpdesk_settings.HELPDESK_ENABLE_BACKLINKS:
-        # If this feature is toggled off then do not do it
+        # 功能已关闭时不执行。
         return
 
     if not (user and hasattr(user, "is_authenticated") and user.is_authenticated):
@@ -77,8 +77,9 @@ def create_ticket_backlinks(source_ticket, followup, user=None):
 
 
 def add_staff_subscription(user: User, ticket: Ticket) -> None:
-    """Auto subscribe the staff member if that's what the settings say and the
-    user is authenticated and a staff member"""
+    """
+    配置允许，且用户已认证并为工作人员时，自动将其添加为工单关注者。
+    """
     if (
         helpdesk_settings.HELPDESK_AUTO_SUBSCRIBE_ON_TICKET_RESPONSE
         and user.is_authenticated
@@ -88,9 +89,10 @@ def add_staff_subscription(user: User, ticket: Ticket) -> None:
 
 
 def return_ticketccstring_and_show_subscribe(user, ticket):
-    """used in view_ticket() and followup_edit()"""
-    # create the ticketcc_string and check whether current user is already
-    # subscribed
+    """
+    供 view_ticket() 和 followup_edit() 使用。
+    """
+    # 生成 ticketcc_string，并检查当前用户是否已关注。
     username = user.get_username().upper()
     try:
         useremail = user.email.upper()
@@ -112,7 +114,7 @@ def return_ticketccstring_and_show_subscribe(user, ticket):
         if strings_to_check.__contains__(ticketcc_this_entry.upper()):
             show_subscribe = False
 
-    # check whether current user is a submitter or assigned to ticket
+    # 检查当前用户是否为提交人或处理人。
     assignedto_username = str(ticket.assigned_to).upper()
     strings_to_check = []
     if ticket.submitter_email is not None:
@@ -133,7 +135,7 @@ def subscribe_to_ticket_updates(
     if ticket is not None:
         queryset = TicketCC.objects.filter(ticket=ticket, user_id=user_id, email=email)
 
-        # Don't create duplicate entries for subscribers
+        # 避免重复创建关注记录。
         if queryset.count() > 0:
             return queryset.first()
 
@@ -152,11 +154,9 @@ def subscribe_to_ticket_updates(
 def get_and_set_ticket_status(
     new_status: int, ticket: Ticket, follow_up: FollowUp
 ) -> tuple[str, int]:
-    """Performs comparison on previous status to new status,
-    updating the title as required.
-
-    Returns:
-        The old status as a display string, old status code string
+    """
+    比较旧状态与新状态，按需更新处理记录标题。
+    返回旧状态的显示文字和状态代码字符串。
     """
     old_status_str = ticket.get_status_display()
     old_status = ticket.status
@@ -190,9 +190,9 @@ def process_email_notifications_for_ticket_update(
     sent_to: set[str] | None = None,
 ):
     """
-    Sends email notifications when the ticket is updated in any way.
+    工单发生更新时发送邮件通知。
     """
-    # If the setting is enabled and this is a private follow-up, skip all email notifications
+    # 配置已启用且记录为私有时，跳过全部邮件通知。
     if helpdesk_settings.HELPDESK_PRIVATE_FOLLOWUP_MEANS_NO_EMAILS and not public:
         return
 
@@ -272,8 +272,7 @@ def update_ticket(
     message_id=None,
     customfields_form=None,
 ):
-    # We need to allow the 'ticket' and 'queue' contexts to be applied to the
-    # comment.
+    # 允许在评论中使用受控的 ticket 和 queue 模板上下文。
     context = safe_template_context(ticket)
     if title is None:
         title = ticket.title
@@ -289,16 +288,14 @@ def update_ticket(
     from django.template import engines
 
     template_func = engines["django"].from_string
-    # this prevents system from trying to render any template tags
-    # broken into two stages to prevent changes from first replace being themselves
-    # changed by the second replace due to conflicting syntax
+    # 先中和模板标记，防止执行不允许的标签；分两步替换，避免语法冲突导致第一步结果再次被第二步修改。
     comment = comment.replace("{%", "X-HELPDESK-COMMENT-VERBATIM").replace(
         "%}", "X-HELPDESK-COMMENT-ENDVERBATIM"
     )
     comment = comment.replace(
         "X-HELPDESK-COMMENT-VERBATIM", "{% verbatim %}{%"
     ).replace("X-HELPDESK-COMMENT-ENDVERBATIM", "%}{% endverbatim %}")
-    # render the neutralized template
+    # 渲染已中和标记的模板。
     comment = template_func(comment).render(context)
 
     if owner == -1 and ticket.assigned_to:
@@ -332,7 +329,7 @@ def update_ticket(
             }
             ticket.assigned_to = new_user
             reassigned = True
-        # user changed owner to 'unassign'
+        # 用户将处理人改为“未分配”。
         elif owner == 0 and ticket.assigned_to is not None:
             f.title = _("Unassigned")
             ticket.assigned_to = None
@@ -387,7 +384,7 @@ def update_ticket(
         )
         ticket.due_date = due_date
 
-    # save custom fields and ticket changes
+    # 保存自定义字段及工单变更记录。
     if customfields_form and customfields_form.is_valid():
         customfields_form.save(followup=f)
 
@@ -398,16 +395,16 @@ def update_ticket(
         for task in checklist.tasks.all():
             changed = None
 
-            # Add completion if it was not done yet
+            # 尚未完成时添加完成标记。
             if not task.completion_date and task.id in new_completed_tasks:
                 task.completion_date = timezone.now()
                 changed = "completed"
-            # Remove it if it was done before
+            # 此前已完成时移除完成标记。
             elif task.completion_date and task.id not in new_completed_tasks:
                 task.completion_date = None
                 changed = "uncompleted"
 
-            # Save and add ticket change if task state has changed
+            # 任务状态改变时保存并添加工单变更记录。
             if changed:
                 task.save(update_fields=["completion_date"])
                 f.ticketchange_set.create(
@@ -426,8 +423,7 @@ def update_ticket(
     if should_update_resolution:
         ticket.resolution = comment
 
-    # ticket might have changed above, so we re-instantiate context with the
-    # (possibly) updated ticket.
+    # 上方可能已修改工单，因此用最新工单重新创建上下文。
     context = safe_template_context(ticket)
     context.update(
         resolution=ticket.resolution,
@@ -456,10 +452,9 @@ def update_ticket(
 
     create_ticket_backlinks(ticket, f, user=user if is_helpdesk_staff(user) else None)
 
-    # emit signal with followup when the ticket update is done
-    # internally used for webhooks
+    # 更新完成后携带处理记录发送信号，内部用于 Webhook。
     update_ticket_done.send(sender="update_ticket", followup=f)
 
-    # auto subscribe user if enabled
+    # 配置允许时自动添加关注者。
     add_staff_subscription(user, ticket)
     return f

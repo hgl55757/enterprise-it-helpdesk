@@ -1,5 +1,5 @@
-"""Every URL rendered from markdown must use a scheme from ALLOWED_URL_SCHEMES,
-whatever markdown syntax produced it.
+"""
+无论使用哪种 Markdown 语法，生成 URL 的协议都必须属于 ALLOWED_URL_SCHEMES。
 """
 
 from html.parser import HTMLParser
@@ -8,7 +8,7 @@ from django.test import TestCase
 
 from helpdesk.models import get_markdown
 
-# Any scheme absent from ALLOWED_URL_SCHEMES; no working payload needed.
+# 使用不在允许列表中的任意协议即可，无需可实际利用的载荷。
 FORBIDDEN = "notallowed:"
 
 

@@ -1,10 +1,7 @@
 """
-WSGI config for django-helpdesk demodesk project.
-
-It exposes the WSGI callable as a module-level variable named ``application``.
-
-For more information on this file, see
-https://docs.djangoproject.com/en/1.10/howto/deployment/wsgi/
+django-helpdesk 演示项目的 WSGI 配置。
+通过模块级变量 application 暴露 WSGI 可调用对象。
+详情：https://docs.djangoproject.com/en/1.10/howto/deployment/wsgi/
 """
 
 import os

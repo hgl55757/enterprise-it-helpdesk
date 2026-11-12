@@ -1,16 +1,8 @@
 """
-Renders a form with Bootstrap 5 markup, replacing the django-bootstrap4-form
-dependency.
-
-That package emitted classes from Bootstrap 3 (`form-group`, `control-label`,
-`has-error`, `<div class="checkbox">`), none of which exist in the Bootstrap 5
-stylesheet the project ships, so the affected fields lost their spacing and
-their checkboxes and radios went unstyled.
-
-Usage in a template::
-
-    {% load bootstrap5_form %}
-    {% bootstrap5_form form %}
+用 Bootstrap 5 标记渲染表单，替代 django-bootstrap4-form。旧包生成 form-group、control-label、has-error、checkbox 等 Bootstrap 3 类，与项目的 Bootstrap 5 不兼容，导致间距和复选框、单选框样式丢失。
+模板用法：
+{% load bootstrap5_form %}
+{% bootstrap5_form form %}
 """
 
 from django import forms
@@ -18,26 +10,22 @@ from django.template import Library
 
 register = Library()
 
-# Bootstrap 5 wants a different class per widget family. This cannot be applied
-# from the template, because a widget rendered through {{ field }} has already
-# had its attributes resolved, so it is done here before rendering instead.
+# Bootstrap 5 的不同控件需要不同类。模板通过 {{ field }} 渲染时属性已解析，因此应在这里预先设置。
 SELECT_CLASS = "form-select"
 CHECK_CLASS = "form-check-input"
 CONTROL_CLASS = "form-control"
 
-# Exactly one of these belongs on a widget: `form-control` sets `width: 100%`,
-# which stretches a checkbox out of square if it is left alongside
-# `form-check-input`. Whichever one the widget family calls for replaces the
-# others, so a wrong class set in forms.py cannot leak into the markup.
+# 控件类型类只能保留一个：form-control 的 width:100% 会把复选框拉宽。根据实际控件类型替换其他类型类，避免 forms.py 中错误的类进入 HTML。
 FAMILY_CLASSES = frozenset({SELECT_CLASS, CHECK_CLASS, CONTROL_CLASS})
 
-# Bootstrap 4 name, no effect in Bootstrap 5, which styles file inputs with the
-# ordinary form-control.
+# 这是 Bootstrap 4 的类名，在 Bootstrap 5 中无效；文件输入使用普通 form-control。
 OBSOLETE_CLASSES = {"form-control-file"}
 
 
 def widget_class(widget):
-    """The Bootstrap 5 class the given widget family needs, or None to leave it."""
+    """
+    返回该控件类型所需的 Bootstrap 5 类；无需更改时返回 None。
+    """
     if isinstance(widget, (forms.HiddenInput, forms.MultipleHiddenInput)):
         return None
     if isinstance(widget, (forms.CheckboxInput, forms.RadioSelect)):
@@ -50,12 +38,8 @@ def widget_class(widget):
 
 
 def apply_classes(form):
-    """Give every widget the class its Bootstrap 5 family requires.
-
-    Classes already set in forms.py are kept, so sizing and behaviour classes
-    such as `date-field` survive. The one exception is the family classes, which
-    are mutually exclusive and so are replaced rather than accumulated. Running
-    this twice on the same form is harmless.
+    """
+    为各控件配置对应的 Bootstrap 5 类型类。保留 forms.py 中的尺寸及 date-field 等行为类；互斥的控件类型类则替换，不累加。对同一表单重复执行是安全的。
     """
     for name, field in form.fields.items():
         wanted = widget_class(field.widget)
@@ -81,7 +65,9 @@ def is_checkbox(field):
 
 @register.filter
 def is_choice_group(field):
-    """Radio buttons and multiple checkboxes render one input per choice."""
+    """
+    单选按钮和多选复选框会为每个选项生成一个 input。
+    """
     return isinstance(
         field.field.widget, (forms.RadioSelect, forms.CheckboxSelectMultiple)
     )

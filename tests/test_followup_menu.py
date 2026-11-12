@@ -12,7 +12,9 @@ MENU_TOGGLE = "fa-ellipsis-vertical"
 
 
 class FollowUpMenuTests(TestCase):
-    """The per follow-up action menu on the staff ticket view."""
+    """
+    工作人员工单页面上各处理记录的操作菜单。
+    """
 
     def setUp(self):
         self.queue = Queue.objects.create(title="Products", slug="products")
@@ -52,12 +54,11 @@ class FollowUpMenuTests(TestCase):
 
         response = self.client.get(self.url)
 
-        # Not the author and not a superuser: nothing to offer, so no toggle.
+        # 既非作者也非超级用户时，没有可用操作，因此不显示菜单开关。
         self.assertNotContains(response, MENU_TOGGLE)
 
     def test_no_menu_on_a_followup_without_an_author(self):
-        # E-mailed replies and publicly submitted tickets have no author, and
-        # editing those is not offered to anyone, superuser included.
+        # 邮件回复和公开提交记录没有作者，不向任何人提供编辑操作，包括超级用户。
         self._login("boss", is_superuser=True)
         self._followup()
 

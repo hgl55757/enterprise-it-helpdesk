@@ -1,7 +1,5 @@
-"""Who gets through the access guards on helpdesk views.
-
-Staff views are guarded by helpdesk_staff_member_required, superuser-only
-views by superuser_required, and public views by protect_view.
+"""
+服务台视图访问控制测试。工作人员视图使用 helpdesk_staff_member_required，超级用户视图使用 superuser_required，公开端视图使用 protect_view。
 """
 
 from unittest import mock

@@ -16,7 +16,9 @@ from helpdesk.models import FollowUp, Queue, Ticket
 @override_settings(USE_TZ=True)
 class TimeSpentAutoTestCase(TestCase):
     def setUp(self):
-        """Creates a queue, ticket and user."""
+        """
+        创建队列、工单和用户。
+        """
         self.queue_public = Queue.objects.create(
             title="Queue 1",
             slug="q1",
@@ -42,7 +44,9 @@ class TimeSpentAutoTestCase(TestCase):
         self.client = Client()
 
     def loginUser(self, is_staff=True):
-        """Create a staff user and login"""
+        """
+        创建工作人员账号并登录。
+        """
         User = get_user_model()
         self.user = User.objects.create(
             username="User_1",
@@ -53,13 +57,15 @@ class TimeSpentAutoTestCase(TestCase):
         self.client.login(username="User_1", password="pass")
 
     def test_add_two_followups_time_spent_auto(self):
-        """Tests automatic time_spent calculation."""
-        # activate automatic calculation
+        """
+        测试自动计算 time_spent。
+        """
+        # 启用自动计算。
         helpdesk_settings.FOLLOWUP_TIME_SPENT_AUTO = True
 
-        # ticket creation date, follow-up creation date, assertion value
+        # 依次为工单创建时间、处理记录创建时间、预期值。
         TEST_VALUES = (
-            # friday
+            # 星期五。
             (
                 "2024-03-01T00:00:00+00:00",
                 "2024-03-01T09:30:10+00:00",
@@ -93,7 +99,7 @@ class TimeSpentAutoTestCase(TestCase):
         )
 
         for ticket_time, fup_time, assertion_delta in TEST_VALUES:
-            # create and setup test ticket time
+            # 创建测试工单并设置时间。
             ticket = Ticket.objects.create(**self.ticket_data)
             ticket_time_p = datetime.strptime(ticket_time, "%Y-%m-%dT%H:%M:%S%z")
             ticket.created = ticket_time_p
@@ -120,7 +126,7 @@ class TimeSpentAutoTestCase(TestCase):
                 ticket.time_spent.total_seconds(), assertion_delta.total_seconds()
             )
 
-            # adding a second follow-up at different intervals
+            # 按不同时间间隔添加第二条处理记录。
             for delta in (
                 timedelta(seconds=1),
                 timedelta(minutes=1),
@@ -148,13 +154,15 @@ class TimeSpentAutoTestCase(TestCase):
                     assertion_delta.total_seconds() + delta.total_seconds(),
                 )
 
-                # delete second follow-up as we test it with many intervals
+                # 删除第二条处理记录，以便继续测试其他时间间隔。
                 followup2.delete()
 
     def test_followup_time_spent_auto_opening_hours(self):
-        """Tests automatic time_spent calculation with opening hours and holidays."""
+        """
+        结合营业时间与节假日测试自动工时计算。
+        """
 
-        # activate automatic calculation
+        # 启用自动计算。
         helpdesk_settings.FOLLOWUP_TIME_SPENT_AUTO = True
         helpdesk_settings.FOLLOWUP_TIME_SPENT_OPENING_HOURS = {
             "monday": (0, 23.9999),
@@ -166,7 +174,7 @@ class TimeSpentAutoTestCase(TestCase):
             "sunday": (0, 0),
         }
 
-        # adding holidays
+        # 添加节假日。
         helpdesk_settings.FOLLOWUP_TIME_SPENT_EXCLUDE_HOLIDAYS = (
             "2024-03-18",
             "2024-03-19",
@@ -175,15 +183,15 @@ class TimeSpentAutoTestCase(TestCase):
             "2024-03-22",
         )
 
-        # ticket creation date, follow-up creation date, assertion value
+        # 依次为工单创建时间、处理记录创建时间、预期值。
         TEST_VALUES = (
-            # monday
+            # 星期一。
             (
                 "2024-03-04T00:00:00+00:00",
                 "2024-03-04T09:30:10+00:00",
                 timedelta(hours=9, minutes=30, seconds=10),
             ),
-            # tuesday
+            # 星期二。
             (
                 "2024-03-05T07:00:00+00:00",
                 "2024-03-05T09:00:00+00:00",
@@ -209,7 +217,7 @@ class TimeSpentAutoTestCase(TestCase):
                 "2024-03-05T20:59:59+00:00",
                 timedelta(hours=0),
             ),
-            # wednesday
+            # 星期三。
             (
                 "2024-03-06T08:00:00+00:00",
                 "2024-03-06T09:01:00+00:00",
@@ -225,7 +233,7 @@ class TimeSpentAutoTestCase(TestCase):
                 "2024-03-06T19:00:00+00:00",
                 timedelta(minutes=29),
             ),
-            # thursday
+            # 星期四。
             (
                 "2024-03-07T00:00:00+00:00",
                 "2024-03-07T09:30:10+00:00",
@@ -236,37 +244,37 @@ class TimeSpentAutoTestCase(TestCase):
                 "2024-03-07T10:30:00+00:00",
                 timedelta(minutes=30),
             ),
-            # friday
+            # 星期五。
             (
                 "2024-03-08T00:00:00+00:00",
                 "2024-03-08T23:30:10+00:00",
                 timedelta(hours=10),
             ),
-            # saturday
+            # 星期六。
             (
                 "2024-03-09T00:00:00+00:00",
                 "2024-03-09T09:30:10+00:00",
                 timedelta(hours=0),
             ),
-            # sunday
+            # 星期日。
             (
                 "2024-03-10T00:00:00+00:00",
                 "2024-03-10T09:30:10+00:00",
                 timedelta(hours=0),
             ),
-            # monday to sunday
+            # 从星期一到星期日。
             (
                 "2024-03-04T04:00:00+00:00",
                 "2024-03-10T09:00:00+00:00",
                 timedelta(hours=60),
             ),
-            # two weeks
+            # 两周。
             (
                 "2024-03-04T04:00:00+00:00",
                 "2024-03-17T09:00:00+00:00",
                 timedelta(hours=124),
             ),
-            # three weeks, the third one is holidays
+            # 三周，其中第三周为假期。
             (
                 "2024-03-04T04:00:00+00:00",
                 "2024-03-24T09:00:00+00:00",
@@ -280,7 +288,7 @@ class TimeSpentAutoTestCase(TestCase):
         )
 
         for ticket_time, fup_time, assertion_delta in TEST_VALUES:
-            # create and setup test ticket time
+            # 创建测试工单并设置时间。
             ticket = Ticket.objects.create(**self.ticket_data)
             ticket_time_p = datetime.strptime(ticket_time, "%Y-%m-%dT%H:%M:%S%z")
             ticket.created = ticket_time_p
@@ -307,20 +315,22 @@ class TimeSpentAutoTestCase(TestCase):
                 ticket.time_spent.total_seconds(), assertion_delta.total_seconds()
             )
 
-        # removing opening hours and holidays
+        # 移除营业时间和节假日配置。
         helpdesk_settings.FOLLOWUP_TIME_SPENT_OPENING_HOURS = {}
         helpdesk_settings.FOLLOWUP_TIME_SPENT_EXCLUDE_HOLIDAYS = ()
 
     def test_followup_time_spent_auto_exclude_statuses(self):
-        """Tests automatic time_spent calculation OPEN_STATUS exclusion."""
+        """
+        测试自动工时计算排除 OPEN_STATUS 的情况。
+        """
 
-        # activate automatic calculation
+        # 启用自动计算。
         helpdesk_settings.FOLLOWUP_TIME_SPENT_AUTO = True
 
-        # Follow-ups with OPEN_STATUS are excluded from time counting
+        # OPEN_STATUS 的处理记录不计入工时。
         helpdesk_settings.FOLLOWUP_TIME_SPENT_EXCLUDE_STATUSES = (Ticket.OPEN_STATUS,)
 
-        # create and setup test ticket time
+        # 创建测试工单并设置时间。
         ticket = Ticket.objects.create(**self.ticket_data)
         ticket_time_p = datetime.strptime(
             "2024-03-04T00:00:00+00:00", "%Y-%m-%dT%H:%M:%S%z"
@@ -344,23 +354,25 @@ class TimeSpentAutoTestCase(TestCase):
             time_spent=None,
         )
 
-        # The Follow-up time_spent should be zero as the default OPEN_STATUS was excluded from calculation
+        # 默认待处理状态已排除，因此处理记录工时应为零。
         self.assertEqual(followup1.time_spent.total_seconds(), 0.0)
         self.assertEqual(ticket.time_spent.total_seconds(), 0.0)
 
-        # Remove status exclusion
+        # 移除状态排除规则。
         helpdesk_settings.FOLLOWUP_TIME_SPENT_EXCLUDE_STATUSES = ()
 
     def test_followup_time_spent_auto_exclude_queues(self):
-        """Tests automatic time_spent calculation queues exclusion."""
+        """
+        测试自动工时计算的队列排除规则。
+        """
 
-        # activate automatic calculation
+        # 启用自动计算。
         helpdesk_settings.FOLLOWUP_TIME_SPENT_AUTO = True
 
-        # Follow-ups within the default queue are excluded from time counting
+        # 默认队列内的处理记录不计入工时。
         helpdesk_settings.FOLLOWUP_TIME_SPENT_EXCLUDE_QUEUES = ("q1",)
 
-        # create and setup test ticket time
+        # 创建测试工单并设置时间。
         ticket = Ticket.objects.create(**self.ticket_data)
         ticket_time_p = datetime.strptime(
             "2024-03-04T00:00:00+00:00", "%Y-%m-%dT%H:%M:%S%z"
@@ -384,24 +396,26 @@ class TimeSpentAutoTestCase(TestCase):
             time_spent=None,
         )
 
-        # The Follow-up time_spent should be zero as the default queue was excluded from calculation
+        # 默认队列已排除，因此处理记录工时应为零。
         self.assertEqual(followup1.time_spent.total_seconds(), 0.0)
         self.assertEqual(ticket.time_spent.total_seconds(), 0.0)
 
-        # Remove queues exclusion
+        # 移除队列排除规则。
         helpdesk_settings.FOLLOWUP_TIME_SPENT_EXCLUDE_QUEUES = ()
 
     def test_http_followup_time_spent_auto_exclude_queues(self):
-        """Tests automatic time_spent calculation queues exclusion with client"""
+        """
+        通过测试客户端验证工时计算的队列排除规则。
+        """
 
-        # activate automatic calculation
+        # 启用自动计算。
         helpdesk_settings.FOLLOWUP_TIME_SPENT_AUTO = True
         helpdesk_settings.FOLLOWUP_TIME_SPENT_EXCLUDE_QUEUES = ("stop1", "stop2")
 
-        # make staff user
+        # 创建工作人员账号。
         self.loginUser()
 
-        # create queues
+        # 创建服务队列。
         queues_sequence = ("new", "stop1", "resume1", "stop2", "resume2", "end")
         queues = {}
         for slug in queues_sequence:
@@ -410,7 +424,7 @@ class TimeSpentAutoTestCase(TestCase):
                 slug=slug,
             )
 
-        # create ticket
+        # 创建工单。
         initial_data = {
             "title": "Queue change ticket test",
             "queue": queues["new"],
@@ -421,11 +435,10 @@ class TimeSpentAutoTestCase(TestCase):
         }
         ticket = Ticket.objects.create(**initial_data)
 
-        # create a change queue follow-up every hour
-        # first follow-up created at the same time of the ticket without queue change
-        # new --1h--> stop1 --0h--> resume1 --1h--> stop2 --0h--> resume2 --1h--> end
+        # 每隔一小时创建切换队列的处理记录；第一条与工单同时创建，不切换队列。
+        # 时间线：新建 → 一小时 → 暂停一 → 即刻恢复一 → 一小时 → 暂停二 → 即刻恢复二 → 一小时 → 结束。
         for i, queue in enumerate(queues_sequence):
-            # create follow-up
+            # 创建处理记录。
             post_data = {
                 "comment": f"ticket in queue {queue}",
                 "queue": queues[queue].id,
@@ -440,12 +453,12 @@ class TimeSpentAutoTestCase(TestCase):
             latest_fup.time_spent = None
             latest_fup.save()
 
-        # total ticket time for followups is 5 hours
+        # 所有处理记录对应的总时长为五小时。
         self.assertEqual(latest_fup.date - ticket.created, timedelta(hours=5))
-        # calculated time spent with 2 hours exclusion is 3 hours
+        # 排除两小时后，计算工时应为三小时。
         self.assertEqual(
             ticket.time_spent.total_seconds(), timedelta(hours=3).total_seconds()
         )
 
-        # remove queues exclusion
+        # 移除队列排除规则。
         helpdesk_settings.FOLLOWUP_TIME_SPENT_EXCLUDE_QUEUES = ()

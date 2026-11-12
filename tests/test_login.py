@@ -5,18 +5,20 @@ from django.urls import reverse
 class TestLoginRedirect(TestCase):
     @override_settings(LOGIN_URL="/custom/login/")
     def test_custom_login_view_with_url(self):
-        """Test login redirect when LOGIN_URL is set to custom url"""
+        """
+        LOGIN_URL 为自定义地址时，验证登录重定向。
+        """
         response = self.client.get(reverse("helpdesk:login"))
-        # We expect that that helpdesk:home url is passed as next parameter in
-        # the redirect url, so that the custom login can redirect the browser
-        # back to helpdesk after the login.
+        # 期望将 helpdesk:home 地址作为 next 参数传递，使自定义登录成功后返回服务台。
         home_url = reverse("helpdesk:home")
         expected = f"/custom/login/?next={home_url}"
         self.assertRedirects(response, expected, fetch_redirect_response=False)
 
     @override_settings(LOGIN_URL="/custom/login/")
     def test_custom_login_next_param(self):
-        """Test that the next url parameter is correctly relayed to custom login"""
+        """
+        验证 next 参数正确传递给自定义登录页。
+        """
         next_param = "/redirect/back"
         url = reverse("helpdesk:login") + "?next=" + next_param
         response = self.client.get(url)
@@ -25,19 +27,25 @@ class TestLoginRedirect(TestCase):
 
     @override_settings(LOGIN_URL="helpdesk:login", SITE_ID=1)
     def test_default_login_view(self):
-        """Test that default login is used when LOGIN_URL is helpdesk:login"""
+        """
+        LOGIN_URL 为 helpdesk:login 时使用默认登录视图。
+        """
         response = self.client.get(reverse("helpdesk:login"))
         self.assertTemplateUsed(response, "helpdesk/registration/login.html")
 
     @override_settings(LOGIN_URL=None, SITE_ID=1)
     def test_login_url_none(self):
-        """Test that default login is used when LOGIN_URL is None"""
+        """
+        LOGIN_URL 为 None 时使用默认登录视图。
+        """
         response = self.client.get(reverse("helpdesk:login"))
         self.assertTemplateUsed(response, "helpdesk/registration/login.html")
 
     @override_settings(LOGIN_URL="admin:login", SITE_ID=1)
     def test_custom_login_view_with_name(self):
-        """Test that LOGIN_URL can be a view name"""
+        """
+        验证 LOGIN_URL 支持视图名称。
+        """
         response = self.client.get(reverse("helpdesk:login"))
         home_url = reverse("helpdesk:home")
         expected = reverse("admin:login") + "?next=" + home_url

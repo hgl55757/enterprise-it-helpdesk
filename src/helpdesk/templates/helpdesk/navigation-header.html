@@ -16,7 +16,7 @@
       </button>
     </div>
     {% if helpdesk_settings.HELPDESK_NAVIGATION_ENABLED and user.is_authenticated or user|is_helpdesk_staff %}
-      {# Navbar Search #}
+      {# 导航栏搜索框。 #}
       <form class="d-none d-md-inline-block"
             id="searchform"
             method='get'
@@ -43,7 +43,7 @@
       </form>
     {% endif %}
     <div class="d-flex align-items-center">
-      {# Language switcher #}
+      {# 语言切换器。 #}
       <div class="dropdown me-3">
         <button class="btn nav-link dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
           <svg width="20" height="20" fill="currentColor" aria-hidden="true">
@@ -74,7 +74,7 @@
           </li>
         </ul>
       </div>
-      {# Theme switcher #}
+      {# 主题切换器。 #}
       <div class="dropdown me-3 me-lg-2">
         <button class="btn nav-link dropdown-toggle"
                 type="button"
@@ -113,7 +113,7 @@
           </li>
         </ul>
       </div>
-      {# User settings dropdown #}
+      {# 用户设置下拉菜单。 #}
       <ul class="navbar-nav me-md-0">
         {% if helpdesk_settings.HELPDESK_NAVIGATION_ENABLED and user.is_authenticated or user|is_helpdesk_staff %}
           <li class="dropdown">

@@ -12,8 +12,7 @@ from .user import HelpdeskUser
 
 class DatatablesTicketSerializer(serializers.ModelSerializer):
     """
-    A serializer for the Ticket model, returns data in the format as required by
-    datatables for ticket_list.html. Called from staff.datatables_ticket_list.
+    Ticket 模型序列化器，返回 ticket_list.html 数据表所需的格式，由 staff.datatables_ticket_list 调用。
     """
 
     ticket = serializers.SerializerMethodField()
@@ -151,16 +150,8 @@ class UserSerializer(serializers.ModelSerializer):
         fields = ("first_name", "last_name", "username", "email", "password")
 
     def validate(self, attrs):
-        """Apply the project's AUTH_PASSWORD_VALIDATORS to the new password.
-
-        `set_password()` hashes whatever it is handed, so without this the
-        validators a deployment configured hold everywhere a password is set
-        except here, and the API becomes the way around them.
-
-        The validators run against an unsaved user built from the rest of the
-        submitted fields, so the ones comparing a password to the account it
-        belongs to, `UserAttributeSimilarityValidator` among them, have the
-        username and email to compare against.
+        """
+        对新密码应用项目的 AUTH_PASSWORD_VALIDATORS。set_password() 只进行哈希，不负责强度校验；缺少此步骤会让 API 成为绕过校验的入口。使用其他提交字段构造未保存用户供验证器比较，使 UserAttributeSimilarityValidator 等能够读取用户名和邮箱。
         """
         attrs = super().validate(attrs)
         password = attrs.get("password")
@@ -175,15 +166,8 @@ class UserSerializer(serializers.ModelSerializer):
         return attrs
 
     def create(self, validated_data):
-        """Build the account with the password already hashed.
-
-        `ModelSerializer.create()` would hand `validated_data` straight to
-        `objects.create()`, password included, and the plain text would go out
-        in the INSERT before `set_password()` overwrote it. That row reaches
-        the write-ahead log, the binary log, the replicas and any query log
-        along the way, and nothing later removes it. Taking the password out
-        first and hashing it before the one and only save keeps it out of every
-        one of those.
+        """
+        创建账号前先对密码进行哈希。默认 ModelSerializer.create() 将含明文密码的 validated_data 直接写入数据库，即使之后 set_password() 覆盖，明文仍可能留在预写日志、二进制日志、副本及查询日志中。先取出密码并哈希，再仅保存一次，避免明文入库。
         """
         password = validated_data.pop("password")
         user = self.Meta.model(**validated_data)
@@ -194,15 +178,13 @@ class UserSerializer(serializers.ModelSerializer):
 
 
 class BaseTicketSerializer(serializers.ModelSerializer):
-    # Every custom field is added as a `custom_<name>` field. Serializers
-    # whose output reaches non-staff users set this to False so that
-    # custom fields marked staff_only are left out.
+    # 各自定义字段以 custom_<name> 加入序列化器。输出面向非工作人员时将此标志设为 False，排除 staff_only 字段。
     include_staff_only_custom_fields = True
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
 
-        # Add custom fields
+        # 添加自定义字段。
         custom_fields = CustomField.objects.all()
         if not self.include_staff_only_custom_fields:
             custom_fields = custom_fields.filter(staff_only=False)
@@ -212,7 +194,7 @@ class BaseTicketSerializer(serializers.ModelSerializer):
 
 class PublicTicketListingSerializer(BaseTicketSerializer):
     """
-    A serializer to be used by the public API for listing tickets. Don't expose private fields here!
+    公开 API 工单列表使用的序列化器，不要在此暴露私有字段。
     """
 
     include_staff_only_custom_fields = False
@@ -282,12 +264,14 @@ class TicketSerializer(BaseTicketSerializer):
         )
 
     def create(self, validated_data):
-        """Use TicketForm to validate and create ticket"""
+        """
+        使用 TicketForm 校验并创建工单。
+        """
         queues = HelpdeskUser(self.context["request"].user).get_queues()
         queue_choices = [(q.id, q.title) for q in queues]
         data = validated_data.copy()
         data["body"] = data["description"]
-        # TicketForm needs id for ForeignKey (not the instance themselves)
+        # TicketForm 的外键参数需要 ID，而不是模型实例。
         data["queue"] = data["queue"].id
         if data.get("assigned_to"):
             data["assigned_to"] = data["assigned_to"].id

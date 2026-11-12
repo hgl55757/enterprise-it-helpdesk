@@ -7,7 +7,7 @@
 {% endblock helpdesk_title %}
 
 {% block helpdesk_head %}
-  {# Timeline 3 CSS #}
+  {# Timeline 3 样式。 #}
   {% if helpdesk_settings.HELPDESK_USE_CDN %}
     <link title="timeline-styles"
           rel="stylesheet"
@@ -15,7 +15,7 @@
   {% else %}
     <link title="timeline-styles" rel="stylesheet" href="{% static 'helpdesk/vendor/timeline3/css/timeline.css' %}" />
   {% endif %}
-  {# DataTables CSS #}
+  {# DataTables 样式。 #}
   <link href="{% static 'helpdesk/vendor/datatables/css/dataTables.bootstrap5.css' %}" rel="stylesheet" />
   <link href="{% static 'helpdesk/vendor/datatables/css/buttons.dataTables.css' %}" rel="stylesheet" />
 {% endblock helpdesk_head %}
@@ -74,7 +74,7 @@
         <div class="card-body">
           <form method="post" action="{% url 'helpdesk:mass_update' %}" id="ticket_mass_update">
             {% csrf_token %}
-            {# Main Datatable #}
+            {# 工单主数据表。 #}
             <table class="table" id="ticketTable" data-page-length='{{ default_tickets_per_page }}'>
               <thead class="table text-uppercase small">
                 <tr>
@@ -97,7 +97,7 @@
                 </tr>
               </thead>
             </table>
-            {# Actions dropdown #}
+            {# 操作下拉菜单。 #}
             <div class="dropdown" id="actions-dropdown">
               <button class="btn bg-body-tertiary border dropdown-toggle"
                       type="button"
@@ -187,7 +187,7 @@
       </div>
     {% endif %}
   </div>
-  {# Filters Offcanvas #}
+  {# 筛选条件侧滑面板。 #}
   <a class="btn bg-body-tertiary border"
      id="advanced-filters"
      data-bs-toggle="offcanvas"
@@ -225,7 +225,7 @@
       <button class="btn btn-success" type="submit" form="filtersForm">{% translate "Apply Filters" %}</button>
     </div>
   </div>
-  {# Queries Offcanvas #}
+  {# 常用查询侧滑面板。 #}
   <button class="btn bg-body-tertiary border"
           id="queries"
           type="button"
@@ -265,7 +265,7 @@
         {% endif %}
       </ul>
       <div class="tab-content" id="queriesTabContent">
-        {# Save Query pane #}
+        {# 保存查询面板。 #}
         <div class="tab-pane fade show active"
              id="save-query-tab-pane"
              role="tabpanel"
@@ -292,7 +292,7 @@
                     aria-label="Close">{% translate "Cancel" %}</button>
           </form>
         </div>
-        {# Use Saved query pane #}
+        {# 使用已保存查询的面板。 #}
         {% if user_saved_queries %}
           <div class="tab-pane fade"
                id="use-saved-queries-tab-pane"
@@ -326,13 +326,13 @@
 {% endblock helpdesk_body %}
 
 {% block helpdesk_js %}
-  {# Timeline 3 JavaScript #}
+  {# Timeline 3 脚本。 #}
   {% if helpdesk_settings.HELPDESK_USE_CDN %}
     <script src="https://cdn.knightlab.com/libs/timeline3/latest/js/timeline.js"></script>
   {% else %}
     <script src="{% static 'helpdesk/vendor/timeline3/js/timeline.js' %}"></script>
   {% endif %}
-  {# Datatables #}
+  {# DataTables 数据表配置。 #}
   <script src="{% static 'helpdesk/vendor/datatables/js/dataTables.min.js' %}"></script>
   <script src="{% static 'helpdesk/vendor/datatables/js/dataTables.bootstrap5.min.js' %}"></script>
   <script src="{% static 'helpdesk/vendor/datatables/js/dataTables.buttons.min.js' %}"></script>
@@ -354,21 +354,19 @@
 
 
     $(document).ready(function() {
-      // Ticket DataTable Initialization
+      // 初始化工单数据表。
       $.fn.dataTable.ext.errMode = function(settings, helpPage, message) {
         alert("{% translate 'Error fetching tickets occured, please contact the system administrators of this server providing the message below:\n    ' %}" + message)
       };
       $('#ticketTable').DataTable({
-        language: {
-          "emptyTable": "{% translate 'No Tickets Match Your Selection' %}"
-        },
+        language: {% include "helpdesk/includes/datatables_language.html" %},
         stateSave: true,
         processing: true,
         serverSide: true,
         initComplete: function() {
           const table = this.api();
-          // DataTables 3 only binds sorting to headers attached during initialization.
-          // Include initially hidden columns, also when visibility comes from saved state.
+          // DataTables 3 仅对初始化时已连接的表头绑定排序。
+          // 也处理初始隐藏列，包括从保存状态恢复可见性的列。
           table.columns().every(function() {
             if (!this.visible() && this.orderable()) {
               table.order.listener(this.header(), this.index());
@@ -396,7 +394,7 @@
               extend: "colvis",
               className: "btn bg-body-tertiary border",
               id: "column-visibility",
-              text: "Columns"
+              text: "{% translate 'Columns' %}"
             }],
 
           },
@@ -485,7 +483,7 @@
         ],
         order: []
       });
-      {# Shortcuts to select/unselect multiple tickets #}
+      {# 批量选中或取消选中工单的快捷操作。 #}
       $("#select_all_btn").click(function() {
         $(".ticket_multi_select").prop('checked', true);
       });
@@ -500,14 +498,14 @@
 
       $(".buttons-colvis").removeClass('dt-button')
       $("#dt-search-0").removeClass('form-control-sm')
-      {# Timeline initialization when tab is displayed #}
-      // The TL.Timeline constructor takes at least two arguments:
-      // the id of the Timeline container (no '#'), and
-      // the URL to your JSON data file or Google spreadsheet.
-      // the id must refer to an element "above" this code,
-      // and the element must have CSS styling to give it width and height
-      // optionally, a third argument with configuration options can be passed.
-      // See below for more about options.
+      {# 选项卡显示时初始化时间线。 #}
+      // TL.Timeline 构造函数至少接受两个参数：
+      // 时间线容器 ID，不带 #，以及
+      // JSON 数据文件或 Google 电子表格的 URL。
+      // ID 必须指向此脚本上方已有的元素，
+      // 并通过 CSS 为该元素设置宽度和高度。
+      // 还可传入第三个参数，提供配置选项。
+      // 选项详情见下方。
       let timeline_loaded = false;
       $('#timelinetabcontents-tab').on('shown.bs.tab', function(e) {
         if (!timeline_loaded) {

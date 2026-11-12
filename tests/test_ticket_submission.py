@@ -65,7 +65,7 @@ class TicketSubmitTestCase(TestCase):
 
     def test_creating_a_ticket_via_post_works(self):
         email_count = len(mail.outbox)
-        # Arrange
+        # 准备测试数据。
         post_data = {
             "title": "Test ticket title",
             "queue": self.queue_public.id,
@@ -74,10 +74,10 @@ class TicketSubmitTestCase(TestCase):
             "priority": 3,
         }
 
-        # Act
+        # 执行操作。
         r = self.client.post(self.url, post_data, follow=True)
 
-        # Assert
+        # 检查结果。
         ticket = Ticket.objects.last()
         view_url = reverse(
             "helpdesk:public_view",
@@ -90,13 +90,13 @@ class TicketSubmitTestCase(TestCase):
 
         self.assertEqual(r.status_code, HTTPStatus.OK)
         self.assertRedirects(r, view_url)
-        # Ensure submitter, new-queue + update-queue were all emailed.
+        # 确认提交人、新工单通知地址及更新通知地址均收到邮件。
         self.assertEqual(email_count + 3, len(mail.outbox))
         self.assertEqual(ticket.followup_set.count(), 1)
         self.assertIsNone(ticket.followup_set.first().user)
 
     def test_create_ticket_public_with_hidden_fields(self):
-        # Arrange
+        # 准备测试数据。
         post_data = {
             "title": "Test ticket title",
             "queue": self.queue_public.id,
@@ -105,7 +105,7 @@ class TicketSubmitTestCase(TestCase):
             "priority": 4,
         }
 
-        # Act
+        # 执行操作。
         _ = self.client.post(
             self.url + "?_hide_fields_=priority", post_data, follow=True
         )
@@ -113,7 +113,7 @@ class TicketSubmitTestCase(TestCase):
         self.assertEqual(ticket.priority, 4)
 
     def test_create_ticket_authorized(self):
-        # Arrange
+        # 准备测试数据。
         email_count = len(mail.outbox)
         self.client.force_login(self.user)
         post_data = {
@@ -124,22 +124,22 @@ class TicketSubmitTestCase(TestCase):
             "priority": 3,
         }
 
-        # Act
+        # 执行操作。
         response = self.client.post(self.url, post_data, follow=True)
         last_redirect = response.redirect_chain[-1]
         last_redirect_url = last_redirect[0]
 
         urlparts = urlparse(last_redirect_url)
 
-        # Assert
+        # 检查结果。
         self.assertEqual(urlparts.path, reverse("helpdesk:public_view"))
 
-        # Ensure submitter, new-queue + update-queue were all emailed.
+        # 确认提交人、新工单通知地址及更新通知地址均收到邮件。
         self.assertEqual(email_count + 3, len(mail.outbox))
 
         ticket = Ticket.objects.last()
         self.assertEqual(ticket.followup_set.count(), 1)
-        # Follow up is for registered user
+        # 此处理记录来自注册用户。
         self.assertEqual(ticket.followup_set.first().user, self.user)
 
     def test_ticket_cannot_be_created_on_private_queue(self):
@@ -152,11 +152,11 @@ class TicketSubmitTestCase(TestCase):
             "priority": 3,
         }
 
-        # Act
+        # 执行操作。
         r = self.client.post(self.url, post_data)
         self.assertEqual(r.status_code, HTTPStatus.OK)
 
-        # No email is sent
+        # 不发送邮件。
         self.assertEqual(email_count, len(mail.outbox))
         self.assertContains(r, "Select a valid choice.")
 
@@ -193,12 +193,12 @@ class TicketSubmitTestCase(TestCase):
         last_redirect_url = last_redirect[0]
         urlparts = urlparse(last_redirect_url)
         self.assertEqual(urlparts.path, reverse("helpdesk:public_view"))
-        # Ensure only two e-mails were sent - submitter & updated.
+        # 确认仅发出两封邮件：提交人和更新通知地址各一封。
         self.assertEqual(email_count + 2, len(mail.outbox))
 
     def test_create_ticket_public_no_loopback(self):
         """
-        Don't send emails to the queue's own inbox. It'll create a loop.
+        不要向队列自身收件箱发邮件，以免产生邮件循环。
         """
         email_count = len(mail.outbox)
 
@@ -219,7 +219,7 @@ class TicketSubmitTestCase(TestCase):
         urlparts = urlparse(last_redirect_url)
         self.assertEqual(urlparts.path, reverse("helpdesk:public_view"))
 
-        # Ensure submitter, new-queue + update-queue were all emailed.
+        # 确认提交人、新工单通知地址及更新通知地址均收到邮件。
         self.assertEqual(email_count + 2, len(mail.outbox))
 
 
@@ -254,9 +254,7 @@ class EmailInteractionsTestCase(TestCase):
 
     def test_create_ticket_from_email_with_message_id(self):
         """
-        Ensure that a <Ticket> instance is created whenever an email is sent to a public queue.
-        Also, make sure that the RFC 2822 field "message-id" is stored on the <Ticket.submitter_email_id>
-        field.
+        向公开队列发邮件时应创建 Ticket，并将 RFC 2822 的 message-id 保存到 Ticket.submitter_email_id。
         """
 
         msg = email.message.Message()
@@ -280,18 +278,15 @@ class EmailInteractionsTestCase(TestCase):
 
         self.assertEqual(ticket.ticket_for_url, f"mq1-{ticket.id}")
 
-        # As we have created an Ticket from an email, we notify the sender (+1)
-        # and the new and update queues (+2)
+        # 通过邮件创建工单后，通知发送者一封，并向新建和更新通知地址各发一封。
         self.assertEqual(email_count + 1 + 2, len(mail.outbox))
 
-        # Ensure that the submitter is notified
+        # 确认提交人收到通知。
         self.assertIn(submitter_email, mail.outbox[0].to)
 
     def test_create_ticket_from_email_without_message_id(self):
         """
-        Ensure that a <Ticket> instance is created whenever an email is sent to a public queue.
-        Also, make sure that the RFC 2822 field "message-id" is stored on the <Ticket.submitter_email_id>
-        field.
+        向公开队列发邮件时应创建 Ticket，并将 RFC 2822 的 message-id 保存到 Ticket.submitter_email_id。
         """
 
         msg = email.message.Message()
@@ -315,17 +310,15 @@ class EmailInteractionsTestCase(TestCase):
 
         self.assertEqual(ticket.ticket_for_url, f"mq1-{ticket.id}")
 
-        # As we have created an Ticket from an email, we notify the sender (+1)
-        # and the new and update queues (+2)
+        # 通过邮件创建工单后，通知发送者一封，并向新建和更新通知地址各发一封。
         self.assertEqual(email_count + 1 + 2, len(mail.outbox))
 
-        # Ensure that the submitter is notified
+        # 确认提交人收到通知。
         self.assertIn(submitter_email, mail.outbox[0].to)
 
     def test_create_ticket_from_email_with_carbon_copy(self):
         """
-        Ensure that an instance of <TicketCC> is created for every valid element of the
-        "rfc_2822_cc" field when creating a <Ticket> instance.
+        创建 Ticket 时，为 rfc_2822_cc 中每个有效地址创建 TicketCC。
         """
 
         msg = email.message.Message()
@@ -350,28 +343,24 @@ class EmailInteractionsTestCase(TestCase):
         ticket = Ticket.objects.get(id=followup.ticket.id)
         self.assertEqual(ticket.ticket_for_url, f"mq1-{ticket.id}")
 
-        # As we have created an Ticket from an email, we notify:
-        # the sender (+1),
-        # contacts on the cc_list (+2),
-        # the new and update queues (+2)
+        # 邮件创建工单后，通知发送者一封、抄送联系人两封、新建及更新通知地址两封。
         self.assertEqual(email_count + 1 + 2 + 2, len(mail.outbox))
 
-        # Ensure that the submitter is notified
+        # 确认提交人收到通知。
         self.assertIn(submitter_email, mail.outbox[0].to)
 
         for cc_email in cc_list:
-            # Ensure that contacts on cc_list will be notified on the same email (index 0)
+            # 确认抄送联系人通过同一封邮件收到通知，索引为 0。
             # self.assertIn(cc_email, mail.outbox[0].to)
 
-            # Ensure that <TicketCC> exists
+            # 确认 TicketCC 存在。
             ticket_cc = TicketCC.objects.get(ticket=ticket, email=cc_email)
             self.assertTrue(ticket_cc.ticket, ticket)
             self.assertTrue(ticket_cc.email, cc_email)
 
     def test_create_ticket_from_email_to_multiple_emails(self):
         """
-        Ensure that an instance of <TicketCC> is created for every valid element of the
-        "rfc_2822_cc" field when creating a <Ticket> instance.
+        创建 Ticket 时，为 rfc_2822_cc 中每个有效地址创建 TicketCC。
         """
 
         msg = email.message.Message()
@@ -396,34 +385,29 @@ class EmailInteractionsTestCase(TestCase):
         ticket = Ticket.objects.get(id=followup.ticket.id)
         self.assertEqual(ticket.ticket_for_url, f"mq1-{ticket.id}")
 
-        # As we have created an Ticket from an email, we notify:
-        # the sender (+1),
-        # contacts on the cc_list (+2),
-        # the new and update queues (+2)
+        # 邮件创建工单后，通知发送者一封、抄送联系人两封、新建及更新通知地址两封。
         self.assertEqual(email_count + 1 + 2 + 2, len(mail.outbox))
 
-        # Ensure that the submitter is notified
+        # 确认提交人收到通知。
         self.assertIn(submitter_email, mail.outbox[0].to)
 
-        # Ensure that the queue's email was not subscribed to the event
-        # notifications.
+        # 确认队列自身邮箱未被添加为事件通知关注者。
         self.assertRaises(
             TicketCC.DoesNotExist, TicketCC.objects.get, ticket=ticket, email=to_list[0]
         )
 
         for cc_email in cc_list:
-            # Ensure that contacts on cc_list will be notified on the same email (index 0)
+            # 确认抄送联系人通过同一封邮件收到通知，索引为 0。
             # self.assertIn(cc_email, mail.outbox[0].to)
 
-            # Ensure that <TicketCC> exists
+            # 确认 TicketCC 存在。
             ticket_cc = TicketCC.objects.get(ticket=ticket, email=cc_email)
             self.assertTrue(ticket_cc.ticket, ticket)
             self.assertTrue(ticket_cc.email, cc_email)
 
     def test_create_ticket_from_email_with_invalid_carbon_copy(self):
         """
-        Ensure that no <TicketCC> instance is created if an invalid element of the
-        "rfc_2822_cc" field is provided when creating a <Ticket> instance.
+        创建 Ticket 时，不应为 rfc_2822_cc 中的无效元素创建 TicketCC。
         """
 
         msg = email.message.Message()
@@ -448,27 +432,24 @@ class EmailInteractionsTestCase(TestCase):
         ticket = Ticket.objects.get(id=followup.ticket.id)
         self.assertEqual(ticket.ticket_for_url, f"mq1-{ticket.id}")
 
-        # As we have created an Ticket from an email, we notify:
-        # the submitter (+1)
-        # contacts on the cc_list (+2),
-        # the new and update queues (+2)
+        # 邮件创建工单后，通知提交人一封、抄送联系人两封、新建及更新通知地址两封。
         self.assertEqual(email_count + 1 + 2 + 2, len(mail.outbox))
 
-        # Ensure that the submitter is notified
+        # 确认提交人收到通知。
         self.assertIn(submitter_email, mail.outbox[0].to)
 
         for cc_email in cc_list:
-            # Ensure that contacts on cc_list will be notified on the same email (index 0)
+            # 确认抄送联系人通过同一封邮件收到通知，索引为 0。
             # self.assertIn(cc_email, mail.outbox[0].to)
 
-            # Ensure that <TicketCC> exists. Even if it's an invalid email.
+            # 确认 TicketCC 存在，即使邮箱地址无效。
             ticket_cc = TicketCC.objects.get(ticket=ticket, email=cc_email)
             self.assertTrue(ticket_cc.ticket, ticket)
             self.assertTrue(ticket_cc.email, cc_email)
 
     def test_create_ticket_from_email_with_cc_duplicate_users_same_email(self):
         """
-        Verify that the duplicated email warning log is invoked
+        验证记录重复邮件地址的警告日志。
         """
         dup_email = "dup@helpdesk.test"
         User.objects.create(
@@ -493,7 +474,7 @@ class EmailInteractionsTestCase(TestCase):
                 MULTIPLE_USERS_SAME_EMAIL_MSG in dup_warn.output[0],
                 "The duplicated email across user ID's was was not logged.",
             )
-        # Check that the CC duplicate was still sent a notification email
+        # 检查重复抄送地址仍收到通知邮件。
         email_count = len(mail.outbox)
         found = any(dup_email in email.to for email in mail.outbox[: email_count - 1])
         self.assertTrue(
@@ -504,11 +485,9 @@ class EmailInteractionsTestCase(TestCase):
         self,
     ):
         """
-        Ensure that if a message is received with an valid In-Reply-To ID,
-        the expected <TicketCC> instances are created even if the there were
-        no <TicketCC>s so far.
+        收到含有效 In-Reply-To ID 的邮件时，即使此前没有抄送记录，也创建预期的 TicketCC。
         """
-        # Ticket and TicketCCs creation #
+        # 创建 Ticket 与 TicketCC 的测试部分。
         msg = email.message.Message()
 
         message_id = uuid.uuid4().hex
@@ -526,20 +505,17 @@ class EmailInteractionsTestCase(TestCase):
         followup = FollowUp.objects.get(message_id=message_id)
         ticket = Ticket.objects.get(id=followup.ticket.id)
 
-        # As we have created an Ticket from an email, we notify the sender
-        # and contacts on the cc_list (+1 as it's treated as a list),
-        # the new and update queues (+2)
+        # 通过邮件创建工单后，向发送者和抄送列表共同发送一封，再向新建和更新通知地址各发一封。
 
-        # Ensure that the submitter is notified
+        # 确认提交人收到通知。
         self.assertIn(submitter_email, mail.outbox[0].to)
 
-        # As we have created an Ticket from an email, we notify the sender (+1)
-        # and the new and update queues (+2)
+        # 通过邮件创建工单后，通知发送者一封，并向新建和更新通知地址各发一封。
         expected_email_count = 1 + 2
         self.assertEqual(expected_email_count, len(mail.outbox))
-        # end of the Ticket and TicketCCs creation #
+        # Ticket 与 TicketCC 创建部分结束。
 
-        # Reply message
+        # 构造回复邮件。
         reply = email.message.Message()
 
         reply_message_id = uuid.uuid4().hex
@@ -561,30 +537,23 @@ class EmailInteractionsTestCase(TestCase):
         ticket = Ticket.objects.get(id=followup.ticket.id)
         self.assertEqual(ticket.ticket_for_url, f"mq1-{ticket.id}")
 
-        # Ensure that <TicketCC> is created
+        # 确认已创建 TicketCC。
         for cc_email in cc_list:
-            # Even after 2 messages with the same cc_list, <get> MUST return only
-            # one object
+            # 即使收到两封抄送列表相同的邮件，get 也必须只返回一个对象。
             ticket_cc = TicketCC.objects.get(ticket=ticket, email=cc_email)
             self.assertTrue(ticket_cc.ticket, ticket)
             self.assertTrue(ticket_cc.email, cc_email)
 
-        # As an update was made, we increase the expected_email_count with:
-        # submitter: +1
-        # cc_list: +2
-        # public_update_queue: +1
+        # 更新后增加预期邮件数：提交人一封，抄送列表两封，公开更新队列一封。
         expected_email_count += 1 + 2 + 1
         self.assertEqual(expected_email_count, len(mail.outbox))
 
-        # As we have created a FollowUp from an email, we notify:
-        # the sender (+1),
-        # contacts on the cc_list (+2),
-        # the new and update queues (+2)
+        # 通过邮件创建处理记录后，通知发送者一封、抄送联系人两封、新建及更新通知地址两封。
 
-        # Ensure that the submitter is notified
+        # 确认提交人收到通知。
         # self.assertIn(submitter_email, mail.outbox[expected_email_count - 3].to)
 
-        # Ensure that contacts on cc_list will be notified on the same email (index 0)
+        # 确认抄送联系人通过同一封邮件收到通知，索引为 0。
         # for cc_email in cc_list:
         # self.assertIn(cc_email, mail.outbox[expected_email_count - 1].to)
 
@@ -592,11 +561,9 @@ class EmailInteractionsTestCase(TestCase):
         self,
     ):
         """
-        Ensure that if a message is received with an valid In-Reply-To ID,
-        the expected <TicketCC> instances are created but if there's any
-        overlap with the previous Cc list, no duplicates are created.
+        收到含有效 In-Reply-To ID 的邮件时创建所需 TicketCC，但与此前抄送列表重叠的地址不重复创建。
         """
-        # Ticket and TicketCCs creation #
+        # 创建 Ticket 与 TicketCC 的测试部分。
         msg = email.message.Message()
 
         message_id = uuid.uuid4().hex
@@ -616,30 +583,24 @@ class EmailInteractionsTestCase(TestCase):
         followup = FollowUp.objects.get(message_id=message_id)
         ticket = Ticket.objects.get(id=followup.ticket.id)
 
-        # Ensure that <TicketCC> is created
+        # 确认已创建 TicketCC。
         for cc_email in cc_list:
             ticket_cc = TicketCC.objects.get(ticket=ticket, email=cc_email)
             self.assertTrue(ticket_cc.ticket, ticket)
             self.assertTrue(ticket_cc.email, cc_email)
             self.assertTrue(ticket_cc.can_view, True)
 
-        # As we have created a Ticket from an email, we notify the sender
-        # and contacts on the cc_list (+1 as it's treated as a list),
-        # the new and update queues (+2)
-        # then each cc gets its own email? (+2)
-        # TODO: check this is correct!
+        # 通过邮件创建工单后，向发送者和抄送列表共同发一封，另向新建和更新通知地址各发一封；每位抄送者可能再单独收到邮件两封。TODO：核实此计数是否正确。
 
-        # Ensure that the submitter is notified
+        # 确认提交人收到通知。
         self.assertIn(submitter_email, mail.outbox[0].to)
 
-        # As we have created an Ticket from an email, we notify the sender (+1)
-        # and the new and update queues (+2)
-        # then each cc gets its own email? (+2)
+        # 通过邮件创建工单后，通知发送者一封、新建及更新通知地址两封，随后每位抄送者可能再收到单独邮件两封。
         expected_email_count = 1 + 2 + 2
         self.assertEqual(expected_email_count, len(mail.outbox))
-        # end of the Ticket and TicketCCs creation #
+        # Ticket 与 TicketCC 创建部分结束。
 
-        # Reply message
+        # 构造回复邮件。
         reply = email.message.Message()
 
         reply_message_id = uuid.uuid4().hex
@@ -661,38 +622,30 @@ class EmailInteractionsTestCase(TestCase):
         ticket = Ticket.objects.get(id=followup.ticket.id)
         self.assertEqual(ticket.ticket_for_url, f"mq1-{ticket.id}")
 
-        # As an update was made, we increase the expected_email_count with:
-        # public_update_queue: +1
-        # since the submitter and the two ccs each get an email
+        # 更新后，预期邮件数量增加公开更新队列的一封；提交人及两位抄送用户分别收到邮件。
         expected_email_count += 1 + 3
         self.assertEqual(expected_email_count, len(mail.outbox))
 
-        # As we have created a FollowUp from an email, we notify the sender
-        # and contacts on the cc_list (+1 as it's treated as a list),
-        # the new and update queues (+2)
+        # 邮件创建处理记录后，向发送者和抄送列表共同发送一封，再向新建、更新通知地址各发一封。
 
-        # Ensure that the submitter is notified
-        # DISABLED, iterating a cc_list against a mailbox list can not work
+        # 确认提交人收到通知；此断言已禁用，因为不能直接用抄送列表与邮箱消息列表迭代比较。
         # self.assertIn(submitter_email, mail.outbox[expected_email_count - 1].to)
         #
-        # # Ensure that contacts on cc_list will be notified on the same email (index 0)
+        # 确认抄送联系人通过同一封邮件收到通知，索引为 0；此处为停用的说明。
         # for cc_email in cc_list:
         #     self.assertIn(cc_email, mail.outbox[expected_email_count - 1].to)
         #
-        #     # Even after 2 messages with the same cc_list,
-        #     # <get> MUST return only one object
+        # 即使两封邮件的抄送列表相同，get 也必须只返回一个对象；此处为停用的说明。
         #     ticket_cc = TicketCC.objects.get(ticket=ticket, email=cc_email)
         #     self.assertTrue(ticket_cc.ticket, ticket)
         #     self.assertTrue(ticket_cc.email, cc_email)
 
     def test_create_followup_from_email_with_invalid_message_id(self):
         """
-        Ensure that if a message is received with an invalid In-Reply-To
-        ID and we can infer the original Ticket ID by the message's subject,
-        the expected <TicketCC> instances are created.
+        In-Reply-To 无效但可从主题推断工单 ID 时，仍创建预期 TicketCC。
         """
 
-        # Ticket and TicketCCs creation #
+        # 创建 Ticket 与 TicketCC 的测试部分。
         msg = email.message.Message()
 
         message_id = uuid.uuid4().hex
@@ -714,35 +667,32 @@ class EmailInteractionsTestCase(TestCase):
         followup = FollowUp.objects.get(message_id=message_id)
         ticket = Ticket.objects.get(id=followup.ticket.id)
 
-        # Ensure that <TicketCC> is created
+        # 确认已创建 TicketCC。
         for cc_email in cc_list:
             ticket_cc = TicketCC.objects.get(ticket=ticket, email=cc_email)
             self.assertTrue(ticket_cc.ticket, ticket)
             self.assertTrue(ticket_cc.email, cc_email)
             self.assertTrue(ticket_cc.can_view, True)
 
-        # As we have created an Ticket from an email, we notify:
-        # the sender (+1),
-        # contacts on the cc_list (+2),
-        # the new and update queues (+2)
+        # 邮件创建工单后，通知发送者一封、抄送联系人两封、新建及更新通知地址两封。
         expected_email_count = 1 + 2 + 2
         self.assertEqual(expected_email_count, len(mail.outbox))
 
-        # Ensure that the submitter is notified
+        # 确认提交人收到通知。
         self.assertIn(submitter_email, mail.outbox[0].to)
 
-        # Ensure that <TicketCC> is created
+        # 确认已创建 TicketCC。
         for cc_email in cc_list:
-            # Ensure that contacts on cc_list will be notified on the same email (index 0)
+            # 确认抄送联系人通过同一封邮件收到通知，索引为 0。
             # self.assertIn(cc_email, mail.outbox[0].to)
 
             ticket_cc = TicketCC.objects.get(ticket=ticket, email=cc_email)
             self.assertTrue(ticket_cc.ticket, ticket)
             self.assertTrue(ticket_cc.email, cc_email)
 
-        # end of the Ticket and TicketCCs creation #
+        # Ticket 与 TicketCC 创建部分结束。
 
-        # Reply message
+        # 构造回复邮件。
         reply = email.message.Message()
 
         reply_message_id = uuid.uuid4().hex
@@ -769,25 +719,19 @@ class EmailInteractionsTestCase(TestCase):
         ticket = Ticket.objects.get(id=followup.ticket.id)
         self.assertEqual(ticket.ticket_for_url, f"mq1-{ticket.id}")
 
-        # Ensure that <TicketCC> is created
+        # 确认已创建 TicketCC。
         for cc_email in cc_list:
-            # Even after 2 messages with the same cc_list, <get> MUST return only
-            # one object
+            # 即使收到两封抄送列表相同的邮件，get 也必须只返回一个对象。
             ticket_cc = TicketCC.objects.get(ticket=ticket, email=cc_email)
             self.assertTrue(ticket_cc.ticket, ticket)
             self.assertTrue(ticket_cc.email, cc_email)
 
-        # As we have created an Ticket from an email, we notify:
-        # the sender (+1),
-        # contacts on the cc_list (+2),
-        # the new and update queues (+2)
+        # 邮件创建工单后，通知发送者一封、抄送联系人两封、新建及更新通知地址两封。
         self.assertEqual(email_count + 1 + 2 + 2, len(mail.outbox))
 
     def test_create_ticket_from_email_to_a_notification_enabled_queue(self):
         """
-        Ensure that when an email is sent to a Queue with
-        notifications_enabled turned ON, and a <Ticket> is created, all
-        contacts in the TicketCC list are notified.
+        队列启用 notifications_enabled 时，通过邮件创建工单应通知全部 TicketCC 联系人。
         """
 
         msg = email.message.Message()
@@ -811,18 +755,15 @@ class EmailInteractionsTestCase(TestCase):
         ticket = Ticket.objects.get(id=followup.ticket.id)
         self.assertEqual(ticket.ticket_for_url, f"mq1-{ticket.id}")
 
-        # As we have created an Ticket from an email, we notify:
-        # the sender (+1),
-        # contacts on the cc_list (+2),
-        # the new and update queues (+2)
+        # 邮件创建工单后，通知发送者一封、抄送联系人两封、新建及更新通知地址两封。
         self.assertEqual(email_count + 1 + 2 + 2, len(mail.outbox))
 
-        # Ensure that the submitter is notified
+        # 确认提交人收到通知。
         self.assertIn(submitter_email, mail.outbox[0].to)
 
-        # Ensure that <TicketCC> exist
+        # 确认 TicketCC 存在。
         for cc_email in cc_list:
-            # Ensure that contacts on cc_list will be notified on the same email (index 0)
+            # 确认抄送联系人通过同一封邮件收到通知，索引为 0。
             # self.assertIn(cc_email, mail.outbox[0].to)
 
             ticket_cc = TicketCC.objects.get(ticket=ticket, email=cc_email)
@@ -831,10 +772,7 @@ class EmailInteractionsTestCase(TestCase):
 
     def test_create_ticket_from_email_to_a_notification_disabled_queue(self):
         """
-        Ensure that when an email is sent to a Queue with notifications_enabled
-        turned OFF, only the new_ticket_cc and updated_ticket_cc contacts (if
-        they are set) are notified. No contact from the TicketCC list should
-        be notified.
+        队列关闭 notifications_enabled 时，仅通知已配置的 new_ticket_cc 和 updated_ticket_cc，不通知 TicketCC 列表。
         """
 
         msg = email.message.Message()
@@ -863,16 +801,12 @@ class EmailInteractionsTestCase(TestCase):
         ticket = Ticket.objects.get(id=followup.ticket.id)
         self.assertEqual(ticket.ticket_for_url, f"mq2-{ticket.id}")
 
-        # As we have created an Ticket from an email, we notify:
-        # the sender (+1),
-        # the new and update queues (+2),
-        # and that's it because we've disabled queue notifications
+        # 通过邮件创建工单后，通知发送者一封、新建和更新通知地址两封；队列通知已关闭，因此不再额外通知。
         self.assertEqual(email_count + 1 + 2, len(mail.outbox))
 
-        # Ensure that <TicketCC> is created even if the Queue notifications are disabled
-        # so when staff members interact with the <Ticket>, they get notified
+        # 即使队列通知关闭也应创建 TicketCC，以便后续工作人员操作工单时关注者收到通知。
         for cc_email in cc_list:
-            # Ensure that contacts on the cc_list are not notified
+            # 确认抄送列表中的联系人没有收到通知。
             self.assertNotIn(cc_email, mail.outbox[0].to)
 
             ticket_cc = TicketCC.objects.get(ticket=ticket, email=cc_email)
@@ -881,11 +815,9 @@ class EmailInteractionsTestCase(TestCase):
 
     def test_create_followup_from_email_to_a_notification_enabled_queue(self):
         """
-        Ensure that when an email is sent to a Queue with notifications_enabled
-        turned ON, and a <FollowUp> is created, all contacts n the TicketCC
-        list are notified.
+        队列启用 notifications_enabled 时，通过邮件创建处理记录应通知全部 TicketCC 联系人。
         """
-        # Ticket and TicketCCs creation #
+        # 创建 Ticket 与 TicketCC 的测试部分。
         msg = email.message.Message()
 
         message_id = uuid.uuid4().hex
@@ -908,24 +840,21 @@ class EmailInteractionsTestCase(TestCase):
         ticket = Ticket.objects.get(id=followup.ticket.id)
         self.assertEqual(ticket.ticket_for_url, f"mq1-{ticket.id}")
 
-        # As we have created an Ticket from an email, we notify:
-        # the sender (+1),
-        # contacts on the cc_list (+2),
-        # the new and update queues (+2)
+        # 邮件创建工单后，通知发送者一封、抄送联系人两封、新建及更新通知地址两封。
         expected_email_count = email_count + 1 + 2 + 2
         self.assertEqual(expected_email_count, len(mail.outbox))
 
-        # Ensure that <TicketCC> is created
+        # 确认已创建 TicketCC。
         for cc_email in cc_list:
-            # Ensure that contacts on cc_list will be notified on the same email (index 0)
+            # 确认抄送联系人通过同一封邮件收到通知，索引为 0。
             # self.assertIn(cc_email, mail.outbox[0].to)
 
             ticket_cc = TicketCC.objects.get(ticket=ticket, email=cc_email)
             self.assertTrue(ticket_cc.ticket, ticket)
             self.assertTrue(ticket_cc.email, cc_email)
-        # end of the Ticket and TicketCCs creation #
+        # Ticket 与 TicketCC 创建部分结束。
 
-        # Reply message
+        # 构造回复邮件。
         reply = email.message.Message()
 
         reply_message_id = uuid.uuid4().hex
@@ -945,16 +874,13 @@ class EmailInteractionsTestCase(TestCase):
         ticket = Ticket.objects.get(id=followup.ticket.id)
         self.assertEqual(ticket.ticket_for_url, f"mq1-{ticket.id}")
 
-        # As an update was made, we increase the expected_email_count with:
-        # submitter: +1
-        # a new email to all TicketCC subscribers : +2
-        # public_update_queue: +1
+        # 更新后增加预期邮件数：提交人一封、全部 TicketCC 关注者两封、公开更新队列一封。
         expected_email_count += 1 + 2 + 1
         self.assertEqual(expected_email_count, len(mail.outbox))
 
-        # Ensure that <TicketCC> exist
+        # 确认 TicketCC 存在。
         for cc_email in cc_list:
-            # Ensure that contacts on cc_list will be notified on the same email (index 0)
+            # 确认抄送联系人通过同一封邮件收到通知，索引为 0。
             # self.assertIn(cc_email, mail.outbox[expected_email_count - 1].to)
 
             ticket_cc = TicketCC.objects.get(ticket=ticket, email=cc_email)
@@ -963,10 +889,9 @@ class EmailInteractionsTestCase(TestCase):
 
     def test_create_followup_from_email_to_a_notification_disabled_queue(self):
         """
-        Ensure that when an email is sent to a Queue with notifications_enabled
-        turned OFF, and a <FollowUp> is created, TicketCC is NOT notified.
+        队列关闭 notifications_enabled 时，通过邮件创建处理记录不通知 TicketCC。
         """
-        # Ticket and TicketCCs creation #
+        # 创建 Ticket 与 TicketCC 的测试部分。
         msg = email.message.Message()
 
         message_id = uuid.uuid4().hex
@@ -993,23 +918,21 @@ class EmailInteractionsTestCase(TestCase):
         ticket = Ticket.objects.get(id=followup.ticket.id)
         self.assertEqual(ticket.ticket_for_url, f"mq2-{ticket.id}")
 
-        # As we have created an Ticket from an email, we notify:
-        # the sender (+1),
-        # the new and update queues (+2)
+        # 通过邮件创建工单后，通知发送者一封、新建及更新通知地址两封。
         expected_email_count = email_count + 1 + 2
         self.assertEqual(expected_email_count, len(mail.outbox))
 
-        # Ensure that <TicketCC> is created
+        # 确认已创建 TicketCC。
         for cc_email in cc_list:
-            # Ensure that contacts on cc_list will not be notified
+            # 确认抄送联系人不会收到通知。
             self.assertNotIn(cc_email, mail.outbox[0].to)
 
             ticket_cc = TicketCC.objects.get(ticket=ticket, email=cc_email)
             self.assertTrue(ticket_cc.ticket, ticket)
             self.assertTrue(ticket_cc.email, cc_email)
-        # end of the Ticket and TicketCCs creation #
+        # Ticket 与 TicketCC 创建部分结束。
 
-        # Reply message
+        # 构造回复邮件。
         reply = email.message.Message()
 
         reply_message_id = uuid.uuid4().hex
@@ -1033,19 +956,16 @@ class EmailInteractionsTestCase(TestCase):
         ticket = Ticket.objects.get(id=followup.ticket.id)
         self.assertEqual(ticket.ticket_for_url, f"mq2-{ticket.id}")
 
-        # As an update was made, we increase the expected_email_count with:
-        # public_update_queue: +1
+        # 发生更新后，预期邮件数增加公开更新队列的一封。
         expected_email_count += 1
         self.assertEqual(expected_email_count, len(mail.outbox))
 
     def test_create_followup_from_email_with_valid_message_id_with_expected_cc(self):
         """
-        Ensure that if a message is received with an valid In-Reply-To ID,
-        the expected <TicketCC> instances are created even if the there were
-        no <TicketCC>s so far.
+        收到含有效 In-Reply-To ID 的邮件时，即使此前没有抄送记录，也创建预期的 TicketCC。
         """
 
-        # Ticket and TicketCCs creation #
+        # 创建 Ticket 与 TicketCC 的测试部分。
         msg = email.message.Message()
 
         message_id = uuid.uuid4().hex
@@ -1062,9 +982,9 @@ class EmailInteractionsTestCase(TestCase):
 
         followup = FollowUp.objects.get(message_id=message_id)
         ticket = Ticket.objects.get(id=followup.ticket.id)
-        # end of the Ticket and TicketCCs creation #
+        # Ticket 与 TicketCC 创建部分结束。
 
-        # Reply message
+        # 构造回复邮件。
         reply = email.message.Message()
 
         reply_message_id = uuid.uuid4().hex
@@ -1086,22 +1006,17 @@ class EmailInteractionsTestCase(TestCase):
         ticket = Ticket.objects.get(id=followup.ticket.id)
         self.assertEqual(ticket.ticket_for_url, f"mq1-{ticket.id}")
 
-        # Ensure that <TicketCC> is created
+        # 确认已创建 TicketCC。
         for cc_email in cc_list:
-            # Even after 2 messages with the same cc_list, <get> MUST return only
-            # one object
+            # 即使收到两封抄送列表相同的邮件，get 也必须只返回一个对象。
             ticket_cc = TicketCC.objects.get(ticket=ticket, email=cc_email)
             self.assertTrue(ticket_cc.ticket, ticket)
             self.assertTrue(ticket_cc.email, cc_email)
 
-        # As we have created an Ticket from an email, we notify the sender (+1)
-        # and the new and update queues (+2)
+        # 通过邮件创建工单后，通知发送者一封，并向新建和更新通知地址各发一封。
         expected_email_count = 1 + 2
 
-        # As an update was made, we increase the expected_email_count with:
-        # submitter: +1
-        # cc_list: +2
-        # public_update_queue: +1
+        # 更新后增加预期邮件数：提交人一封，抄送列表两封，公开更新队列一封。
         expected_email_count += 1 + 2 + 1
         self.assertEqual(expected_email_count, len(mail.outbox))
 
@@ -1145,7 +1060,7 @@ class EmailInteractionsTestCase(TestCase):
             + attr_list["f3_attr_value"]
         )
         response = self.client.get(cat_url)
-        # Get the rendered response to make it easier to debug if things go wrong
+        # 读取渲染后的响应，便于失败时排查。
         if (
             hasattr(response, "render")
             and callable(response.render)

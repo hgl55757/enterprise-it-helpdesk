@@ -3,7 +3,7 @@
   <a class="d-block" href="{{ attachment.file.url }}" target="_blank">{{ attachment.filename|truncatechars:40 }}</a>
   <small class="text-secondary">({{ attachment.mime_type }}, {{ attachment.size|filesizeformat }})</small>
   {% if attachment.mime_type == "text/html" %}
-    {# The link above serves the original source inertly. This one renders it, sanitized. #}
+    {# 上方链接按不执行 HTML 的方式提供原始文件；此链接清理后渲染预览。 #}
     <a href="{% url 'helpdesk:attachment_preview' ticket.id attachment.id %}"
        target="_blank"
        class="text-secondary"

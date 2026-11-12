@@ -1,11 +1,10 @@
 class IgnoreTicketException(Exception):
     """
-    Raised when an email message is received from a sender who is marked to be ignored
+    收到被忽略发件人的邮件时抛出。
     """
 
 
 class DeleteIgnoredTicketException(Exception):
     """
-    Raised when an email message is received from a sender who is marked to be ignored
-    and the record is tagged to delete the email from the inbox
+    收到被忽略发件人的邮件，且规则要求从收件箱删除该邮件时抛出。
     """

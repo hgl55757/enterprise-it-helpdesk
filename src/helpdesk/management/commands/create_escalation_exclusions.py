@@ -1,11 +1,8 @@
 """
-Jutda Helpdesk - A Django powered ticket tracker for small enterprise.
+Jutda Helpdesk：基于 Django 的企业工单系统。
+scripts/create_escalation_exclusion.py：便于定期添加不执行优先级提升的日期。
 
 (c) Copyright 2008 Jutda. All Rights Reserved. See LICENSE for details.
-
-scripts/create_escalation_exclusion.py - Easy way to routinely add particular
-                                         days to the list of days on which no
-                                         escalation should take place.
 """
 
 from datetime import timedelta

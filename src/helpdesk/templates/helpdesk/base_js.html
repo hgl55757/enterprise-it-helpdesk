@@ -1,6 +1,6 @@
-{% load static %}
+{% load static i18n %}
 
-{# jQuery and Bootstrap Core #}
+{# jQuery 与 Bootstrap 核心脚本。 #}
 {% if helpdesk_settings.HELPDESK_USE_CDN %}
   <script src="https://cdn.jsdelivr.net/npm/jquery@3.7.1/dist/jquery.min.js"
           integrity="sha256-/JqT3SQfawRcv/BIHPThkBvs0OEvtFFmqPF/lYI/Cxo="
@@ -12,7 +12,24 @@
   <script src="{% static 'helpdesk/vendor/jquery/jquery.min.js' %}"></script>
   <script src="{% static 'helpdesk/vendor/bootstrap/js/bootstrap.bundle.min.js' %}"></script>
 {% endif %}
-{# jQuery UI DatePicker #}
+{# jQuery UI 日期选择器。 #}
 <script src="{% static 'helpdesk/vendor/jquery-ui/jquery-ui.min.js' %}"></script>
-{# Custom Theme JavaScript #}
+{% get_current_language as current_language %}
+{% if current_language == 'zh-hans' %}
+<script>
+  if (window.jQuery && jQuery.datepicker) {
+    jQuery.datepicker.setDefaults({
+      closeText: '关闭', prevText: '上个月', nextText: '下个月', currentText: '今天',
+      monthNames: ['一月','二月','三月','四月','五月','六月','七月','八月','九月','十月','十一月','十二月'],
+      monthNamesShort: ['1月','2月','3月','4月','5月','6月','7月','8月','9月','10月','11月','12月'],
+      dayNames: ['星期日','星期一','星期二','星期三','星期四','星期五','星期六'],
+      dayNamesShort: ['周日','周一','周二','周三','周四','周五','周六'],
+      dayNamesMin: ['日','一','二','三','四','五','六'],
+      weekHeader: '周', dateFormat: 'yy-mm-dd', firstDay: 1, isRTL: false,
+      showMonthAfterYear: true, yearSuffix: '年'
+    });
+  }
+</script>
+{% endif %}
+{# 自定义主题脚本。 #}
 <script src="{% static 'helpdesk/js/sb-admin.js' %}"></script>

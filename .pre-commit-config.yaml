@@ -1,10 +1,10 @@
 repos:
   - repo: https://github.com/astral-sh/ruff-pre-commit
-    # Ruff version.
+    # Ruff 版本。
     rev: v0.16.0
     hooks:
-      # Run the linter.
+      # 运行代码检查器。
       - id: ruff-check
-      # Run the formatter.
+      # 运行格式化器。
       - id: ruff-format
         args: ["--verbose"]

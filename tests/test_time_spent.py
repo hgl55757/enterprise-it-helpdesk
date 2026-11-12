@@ -40,7 +40,9 @@ class TimeSpentTestCase(TestCase):
         self.user = User.objects.create(**user1_kwargs)
 
     def test_add_followup(self):
-        """Tests whether staff can delete tickets"""
+        """
+        测试工作人员能否删除工单。
+        """
 
         message_id = uuid.uuid4().hex
         followup = FollowUp.objects.create(

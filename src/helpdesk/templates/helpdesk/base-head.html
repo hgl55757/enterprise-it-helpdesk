@@ -7,9 +7,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no" />
     <meta name="description" content="Helpdesk system for ticket based support" />
     <meta name="author" content="Django Helpdesk Team" />
-    {# Theme switcher: Let it be in the head section #}
+    {# 主题切换脚本需放在 head 中。 #}
     <script src="{% static 'helpdesk/js/color-modes.js' %}"></script>
-    {# Bootstrap Core CSS #}
+    {# Bootstrap 核心样式。 #}
     {% if helpdesk_settings.HELPDESK_USE_CDN %}
       <link rel="stylesheet"
             href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css"
@@ -18,14 +18,14 @@
     {% else %}
       <link href="{% static 'helpdesk/vendor/bootstrap/css/bootstrap.min.css' %}" rel="stylesheet" />
     {% endif %}
-    {# Jquery UI CSS #}
+    {# jQuery UI 样式。 #}
     <link href="{% static 'helpdesk/vendor/jquery-ui/jquery-ui.min.css' %}" rel="stylesheet" />
-    {# Font Awesome #}
+    {# Font Awesome 图标库。 #}
     <link href="{% static 'helpdesk/vendor/fontawesome-free/css/all.min.css' %}" rel="stylesheet" />
-    {# Custom CSS #}
+    {# 自定义样式。 #}
     <link href="{% static 'helpdesk/css/sb-admin.css' %}" rel="stylesheet" />
     <link href='{% static "helpdesk/css/helpdesk-extend.css" %}' rel="stylesheet" media="screen" />
-    {# RSS #}
+    {# RSS 订阅。 #}
     {% if user.id %}
       <link rel="alternate"
             href="{% url 'helpdesk:rss_user' user.get_username %}"

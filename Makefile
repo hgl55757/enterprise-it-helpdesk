@@ -1,10 +1,10 @@
-# Shortcuts for django-helpdesk testing and development using make
+# 使用 make 执行 django-helpdesk 测试和开发任务的快捷入口。
 #
-# For standard installation of django-helpdesk as a library,
-# see INSTALL and the documentation in docs/.
+# 将 django-helpdesk 作为库安装时，
+# 请参考 INSTALL 及 docs/ 中的文档。
 #
-# For details about how to develop django-helpdesk,
-# see CONTRIBUTING.rst.
+# 项目开发说明，
+# 请参考 CONTRIBUTING.rst。
 UV = uv
 PIP = pip3
 TOX = tox
@@ -14,7 +14,7 @@ REQUIRED_BINS := node
 $(foreach bin,$(REQUIRED_BINS),\
     $(if $(shell command -v $(bin) 2> /dev/null),,$(error Please install: `$(bin)`)))
 
-#: help - Display callable targets.
+#: help - 显示可调用的任务。
 .PHONY: help
 help:
 	@echo "django-helpdesk make shortcuts"
@@ -22,7 +22,7 @@ help:
 	@egrep -o "^#: (.+)" [Mm]akefile  | sed 's/#: /* /'
 
 
-#: develop - Install minimal development utilities for Python3.
+#: develop - 安装 Python 3 开发所需的最少工具。
 .PHONY: develop
 develop:
 	$(UV) venv
@@ -30,13 +30,13 @@ develop:
 	$(UV) tool install pre-commit --with pre-commit-uv --force-reinstall
 	pre-commit install
 
-#: sync - Synchronize the environment with the project configuration
+#: sync - 按项目配置同步环境。
 .PHONY: sync
 sync:
 	$(UV) sync --dev --group test
 
 
-#: clean - Basic cleanup, mostly temporary files.
+#: clean - 清理临时文件。
 .PHONY: clean
 clean:
 	find . -name "*.pyc" -delete
@@ -44,18 +44,18 @@ clean:
 	find . -name "__pycache__" -delete
 
 
-#: distclean - Remove local builds, such as *.egg-info.
+#: distclean - 删除本地构建产物，例如 *.egg-info。
 .PHONY: distclean
 distclean: clean
 	rm -rf *.egg
 	rm -rf *.egg-info
 	rm -rf helpdesk/attachments
-	# remove the django-created database
+	# 删除 Django 创建的数据库。
 	rm -f demodesk/*.sqlite3
 	find $(STATIC_DIR) -mindepth 1 -maxdepth 1 ! -name 'flot' ! -name 'README.md' ! -name 'flot-tooltip' ! -name 'morrisjs' ! -name 'timeline3' -exec rm -rf {} +
 
 
-#: maintainer-clean - Remove almost everything that can be re-generated.
+#: maintainer-clean - 删除大部分可重新生成的内容。
 .PHONY: maintainer-clean
 maintainer-clean: distclean
 	rm -rf build/
@@ -63,79 +63,79 @@ maintainer-clean: distclean
 	rm -rf .tox/
 
 
-#: test - Run test suites.
+#: test - 运行测试集。
 .PHONY: test
 test:
 	$(UV) run quicktest.py
 
 
-#: format - Run the PEP8 formatter.
+#: format - 运行 PEP 8 格式化器。
 .PHONY: format
 format:
 	uv tool run ruff check --fix # Fix linting errors
 	uv tool run ruff format # fix formatting errors
 
 
-#: checkformat - checks formatting against configured format specifications for the project.
+#: checkformat - 按项目配置检查格式。
 .PHONY: checkformat
 checkformat:
 	uv tool run ruff check # linting check
 	uv tool run ruff format --check # format check
 
 
-#: documentation - Build documentation (Sphinx, README, ...).
+#: documentation - 构建 Sphinx、README 等文档。
 .PHONY: documentation
 documentation: sphinx readme
 
 
-#: sphinx - Build Sphinx documentation (docs).
+#: sphinx - 构建 docs 中的 Sphinx 文档。
 .PHONY: sphinx
 sphinx:
 	$(TOX) -e sphinx
 
 
-#: readme - Build standalone documentation files (README, CONTRIBUTING...).
+#: readme - 构建 README、CONTRIBUTING 等独立文档。
 .PHONY: readme
 readme:
 	$(TOX) -e readme
 
 
-#: demo - Setup demo project using Python3.
-# Requires using the PYTHONPATH prefix because the project directory is not set in the path
+#: demo - 使用 Python 3 初始化演示项目。
+# 需设置 PYTHONPATH 前缀，因为项目目录不在默认搜索路径中。
 .PHONY: demo
 demo:
 	yarn install
 	make static-vendor
 	uv  sync --dev --group test
 	uv run manage.py migrate --noinput
-	# Install fixtures
+	# 加载初始数据。
 	uv run manage.py loaddata emailtemplate.json
-	# The password for the "admin" user is 'Pa33w0rd' for the demo project.
+	# 原始演示数据中的 admin 账号密码为 Pa33w0rd；仅描述演示配置。
 	uv run manage.py loaddata demo.json
 
 
-#: rundemo - Run demo server using Python3.
+#: rundemo - 使用 Python 3 启动演示服务器。
 .PHONY: rundemo
 rundemo: demo
 	uv run manage.py runserver 8080
 
-#: migrations - Create Django migrations for this project.
+#: migrations - 为项目生成 Django 迁移。
 .PHONY: migrations
 migrations: demo
 	uv run manage.py makemigrations
 
 
-#: release - Tag and push to PyPI.
+#: release - 创建版本标签并发布至 PyPI。
 .PHONY: release
 release:
 	$(TOX) -e release
 
-# Yarn
+# Yarn 包管理器。
 STATIC_DIR := src/helpdesk/static/helpdesk/vendor
 
 
-# Use jq to read the top-level 'dependencies' keys from package.json
-# The tr command converts newlines to spaces for Make.
+# 使用 jq 读取 package.json 顶层 dependencies 的键。
+# tr 将换行转为空格，供 Make 使用。
 
 VENDORS := $(shell node get_deps.js | tr '\n[],' ' ')
 
@@ -143,13 +143,13 @@ VENDORS := $(shell node get_deps.js | tr '\n[],' ' ')
 static-vendor: setup-vendor-dirs $(addprefix $(STATIC_DIR)/,$(VENDORS))
 	@echo "Static vendor copy complete for: $(VENDORS)"
 
-# Target to create the base vendor directory
+# 创建基础 vendor 目录的目标。
 setup-vendor-dirs:
 	@mkdir -p $(STATIC_DIR)
 
-# A Pattern Rule for copying each vendor
-# This rule applies to every vendor listed in the VENDORS variable
-# TODO It would be worth experimenting with node -p "require.resolve('PACKAGE')"
+# 为各第三方资源定义复制模式规则。
+# 此规则应用于 VENDORS 变量列出的每个依赖。
+# TODO：可尝试用 node -p "require.resolve('PACKAGE')" 定位资源。
 $(STATIC_DIR)/%:
 	@VENDOR_NAME=$*; \
 	DEST_DIR=$(STATIC_DIR)/$$VENDOR_NAME; \

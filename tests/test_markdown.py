@@ -4,7 +4,9 @@ from helpdesk.models import get_markdown
 
 
 class MarkDown(SimpleTestCase):
-    """Test work Markdown functional"""
+    """
+    测试 Markdown 功能。
+    """
 
     def test_markdown_html_tab(self):
         expected_value = "<p>&lt;div&gt;test&lt;div&gt;</p>"
@@ -13,7 +15,9 @@ class MarkDown(SimpleTestCase):
         self.assertEqual(output_value, expected_value)
 
     def test_markdown_nl2br(self):
-        """warning, after Line 1 - two withespace, else did't work"""
+        """
+        注意：第一行末尾必须有两个空格，否则该换行效果不生效。
+        """
         expected_value = "<p>Line 1<br>\n                    Line 2</p>"
         input_value = """Line 1  
                     Line 2"""

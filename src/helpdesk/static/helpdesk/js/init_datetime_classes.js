@@ -5,6 +5,6 @@ $(() => {
     $(".datetime-field").datepicker({dateFormat: 'yy-mm-dd 00:00:00'});
 });
 $(() => {
-    // TODO: This does not work as written, need to make functional
+    // TODO：当前写法尚不能正常工作，需要完善实现。
     $(".time-field").tooltip="Time format 24hr: 00:00:00";
 });

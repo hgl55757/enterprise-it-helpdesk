@@ -6,7 +6,7 @@ from helpdesk.models import KBCategory
 
 class KBCategoryModelTests(TestCase):
     """
-    Test suite for the KB Category model.
+    知识库分类模型测试。
     """
 
     @classmethod

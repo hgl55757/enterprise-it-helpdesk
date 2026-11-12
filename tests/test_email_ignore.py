@@ -13,8 +13,7 @@ CustomUser = get_user_model()
 
 class EmailIgnoreListTests(TestCase):
     """
-    Test suite for the page that shows a table of emails that
-    are added to ignore.
+    忽略邮箱列表页面的测试。
     """
 
     @classmethod
@@ -24,7 +23,7 @@ class EmailIgnoreListTests(TestCase):
         cls.alice = CustomUser.objects.create(
             username="alice", password="testpass123", is_superuser=True
         )
-        # We create two email addresses to ignore
+        # 创建两个需要忽略的邮箱地址。
         IgnoreEmail.objects.create(name="Charlie", email_address="charlie@example.com")
 
         IgnoreEmail.objects.create(name="Dimple", email_address="dimple@example.com")
@@ -36,31 +35,31 @@ class EmailIgnoreListTests(TestCase):
         self.assertEqual(match.func, email_ignore)
 
     def test_normal_users_cannot_access(self):
-        # Arrange: Bob is just a normal user of the system
+        # 准备：Bob 是普通用户。
         bob = CustomUser.objects.create(username="bob", password="testpass123")
         self.client.force_login(bob)
 
-        # Act: Bob tries to access the ignore list page
+        # 操作：Bob 尝试访问忽略邮箱列表。
         r = self.client.get(self.url)
 
-        # Assert: bob should get permission denied error
+        # 断言：Bob 应被拒绝访问。
         self.assertEqual(r.status_code, HTTPStatus.FORBIDDEN)
         self.assertTemplateNotUsed(r, self.template)
 
     def test_super_user_can_access(self):
-        # Arrange: Alice our super user logs in
+        # 准备：超级用户 Alice 登录。
         self.client.force_login(self.alice)
 
-        # Act: Alice tries to access email ignore list page
+        # 操作：Alice 访问忽略邮箱列表。
         r = self.client.get(self.url)
 
-        # Assert: She should have access
+        # 断言：允许访问。
         self.assertEqual(r.status_code, HTTPStatus.OK)
         self.assertTemplateUsed(r, self.template)
         self.assertContains(r, "Ignored E-Mail Addresses")
         self.assertNotContains(r, "Hi I should not be here")
 
-        # check two ignore emails are present
+        # 确认两个忽略邮箱均存在。
         self.assertEqual(len(r.context["ignore_list"]), 2)
         self.assertContains(r, "charlie@example.com")
         self.assertContains(r, "dimple@example.com")
@@ -68,7 +67,7 @@ class EmailIgnoreListTests(TestCase):
 
 class EmailIgnoreAddTests(TestCase):
     """
-    Test suite to check adding of email addresses to ignore list.
+    向忽略列表添加邮箱的测试。
     """
 
     @classmethod
@@ -86,25 +85,25 @@ class EmailIgnoreAddTests(TestCase):
         self.assertEqual(match.url_name, "email_ignore_add")
 
     def test_normal_users_cannot_access(self):
-        # Arrange: Bob is just a normal user of the system
+        # 准备：Bob 是普通用户。
         bob = CustomUser.objects.create(username="bob", password="testpass123")
         self.client.force_login(bob)
 
-        # Act: Bob tries to access the ignore list page
+        # 操作：Bob 尝试访问忽略邮箱列表。
         r = self.client.get(self.url)
 
-        # Assert: bob should get permission denied error
+        # 断言：Bob 应被拒绝访问。
         self.assertEqual(r.status_code, HTTPStatus.FORBIDDEN)
         self.assertTemplateNotUsed(r, self.template)
 
     def test_privileged_user_can_access(self):
-        # Arrange: Alice our super user logs in
+        # 准备：超级用户 Alice 登录。
         self.client.force_login(self.alice)
 
-        # Act: Alice tries to access email ignore list page
+        # 操作：Alice 访问忽略邮箱列表。
         r = self.client.get(self.url)
 
-        # Assert: She should have access
+        # 断言：允许访问。
         self.assertEqual(r.status_code, HTTPStatus.OK)
         self.assertTemplateUsed(r, self.template)
         self.assertContains(r, "Ignore E-Mail Address")
@@ -113,18 +112,18 @@ class EmailIgnoreAddTests(TestCase):
         self.assertIsInstance(r.context["form"], EmailIgnoreForm)
 
     def test_email_ignore_creation_via_post_works(self):
-        # Arrange: Alice our super user logs in
+        # 准备：超级用户 Alice 登录。
         self.client.force_login(self.alice)
         data = {"name": "Ethan", "email_address": "ethan@example.com"}
 
-        # Act: She submits the form via post
+        # 操作：通过 POST 提交表单。
         r = self.client.post(self.url, data=data, follow=True)
 
-        # Assert: she should be redirected to ignore list page
+        # 断言：重定向到忽略邮箱列表。
         self.assertEqual(r.status_code, HTTPStatus.OK)
         self.assertRedirects(r, reverse("helpdesk:email_ignore"))
 
-        # alice should see a success message as well
+        # Alice 还应看到成功提示。
         messages = list(r.context["messages"])
 
         self.assertEqual(len(messages), 1)
@@ -133,7 +132,7 @@ class EmailIgnoreAddTests(TestCase):
 
 class EmailIgnoreDeleteTests(TestCase):
     """
-    Test suite to verify removal of an email from the ignore list works.
+    验证从忽略列表删除邮箱。
     """
 
     @classmethod
@@ -153,41 +152,41 @@ class EmailIgnoreDeleteTests(TestCase):
         self.assertEqual(match.url_name, "email_ignore_del")
 
     def test_normal_users_cannot_access(self):
-        # Arrange: Bob is just a normal user of the system
+        # 准备：Bob 是普通用户。
         bob = CustomUser.objects.create(username="bob", password="testpass123")
         self.client.force_login(bob)
 
-        # Act: Bob tries to access the ignore list page
+        # 操作：Bob 尝试访问忽略邮箱列表。
         r = self.client.get(self.url)
 
-        # Assert: bob should get permission denied error
+        # 断言：Bob 应被拒绝访问。
         self.assertEqual(r.status_code, HTTPStatus.FORBIDDEN)
         self.assertTemplateNotUsed(r, self.template)
 
     def test_privileged_user_can_access(self):
-        # Arrange: Alice our super user logs in
+        # 准备：超级用户 Alice 登录。
         self.client.force_login(self.alice)
 
-        # Act: Alice tries to access email ignore delete page
+        # 操作：Alice 访问忽略邮箱删除页。
         r = self.client.get(self.url)
 
-        # Assert: She should be able to see the confirmation page
+        # 断言：可看到确认页面。
         self.assertEqual(r.status_code, HTTPStatus.OK)
         self.assertTemplateUsed(r, self.template)
         self.assertContains(r, "Delete Ignored E-Mail Address")
         self.assertNotContains(r, "Hi I should not be here")
 
     def test_deletion_of_ignored_email_works_via_post(self):
-        # Arrange: Alice our super user logs in
+        # 准备：超级用户 Alice 登录。
         self.client.force_login(self.alice)
 
-        # Act: She confirms the deletion by clicks on the delete button
+        # 操作：点击删除按钮确认删除。
         r = self.client.post(self.url, follow=True)
-        # Assert: She should be redirected to ignore list page
+        # 断言：重定向到忽略邮箱列表。
         self.assertEqual(r.status_code, HTTPStatus.OK)
         self.assertRedirects(r, reverse("helpdesk:email_ignore"))
 
-        # Alice should see a success message of deletion as well
+        # Alice 还应看到删除成功提示。
         messages = list(r.context["messages"])
 
         self.assertEqual(len(messages), 1)

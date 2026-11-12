@@ -14,7 +14,9 @@ User = get_user_model()
 
 
 class FollowUpRecipientsTests(TestCase):
-    """``FollowUp.email_recipients`` records who was actually notified."""
+    """
+    FollowUp.email_recipients 记录实际收到通知的地址。
+    """
 
     def setUp(self):
         self.queue = Queue.objects.create(
@@ -121,7 +123,9 @@ class FollowUpRecipientsTests(TestCase):
 
 
 class FollowUpRecipientsDisplayTests(TestCase):
-    """The recipient line is rendered for staff and withheld from the public."""
+    """
+    收件人信息对工作人员显示，对公开端隐藏。
+    """
 
     def setUp(self):
         self.queue = Queue.objects.create(

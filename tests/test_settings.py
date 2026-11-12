@@ -64,13 +64,12 @@ STATIC_URL = "/static/"
 SITE_ID = 1
 TIME_ZONE = "UTC"
 
-# For speed
+# 为提高测试速度。
 PASSWORD_HASHERS = ("django.contrib.auth.hashers.MD5PasswordHasher",)
 
-# Helpdesk specific settings
-# The following settings disable teams
+# 服务台专用配置，下方设置用于关闭团队功能。
 HELPDESK_TEAMS_MODEL = "auth.User"
 HELPDESK_TEAMS_MIGRATION_DEPENDENCIES = []
 HELPDESK_KBITEM_TEAM_GETTER = lambda _: None
-# Set IMAP Server Debug Verbosity
+# 设置 IMAP 服务器调试日志详细程度。
 HELPDESK_IMAP_DEBUG_LEVEL = int(os.environ.get("HELPDESK_IMAP_DEBUG_LEVEL", "0"))

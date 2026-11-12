@@ -10,8 +10,7 @@ from .helpers import get_staff_user
 
 class KBIndexViewTests(TestCase):
     """
-    Test suite for the Knowledge base index view. This serves as the home page
-    for the knowledge base section showing all categories to browse.
+    知识库首页测试，首页列出可浏览的全部分类。
     """
 
     @classmethod
@@ -19,7 +18,7 @@ class KBIndexViewTests(TestCase):
         cls.template = "helpdesk/kb_index.html"
         cls.url = reverse("helpdesk:kb_index")
         cls.user = get_staff_user()
-        # We create a queue and its companion public, private kb category
+        # 创建队列及其公开、私有知识库分类。
         cls.queue = Queue.objects.create(
             title="Accounts",
             slug="accounts",
@@ -36,7 +35,7 @@ class KBIndexViewTests(TestCase):
             slug="account-blocked",
             description="Account blocked related problems",
             queue=cls.queue,
-            public=False,  # <- Note
+            public=False,  # 注意此处。
         )
 
     def test_url_resolves_correct_view(self):
@@ -44,10 +43,10 @@ class KBIndexViewTests(TestCase):
         self.assertEqual(match.url_name, "kb_index")
 
     def test_anonymous_user_can_access(self):
-        # Act
+        # 执行操作。
         r = self.client.get(reverse("helpdesk:kb_index"))
 
-        # Assert: check access
+        # 断言：检查访问结果。
         self.assertEqual(r.status_code, HTTPStatus.OK)
         self.assertTemplateUsed(r, self.template)
 
@@ -55,7 +54,7 @@ class KBIndexViewTests(TestCase):
         self.assertNotContains(r, "Hi I shouldn't be on this page")
         self.assertContains(r, "View articles")
 
-        # Assert: private category is not visible
+        # 断言：私有分类不可见。
         self.assertIn(self.kb_category1, r.context["kb_categories"])
         self.assertNotIn(self.kb_category2, r.context["kb_categories"])
         self.assertEqual(len(r.context["kb_categories"]), 1)

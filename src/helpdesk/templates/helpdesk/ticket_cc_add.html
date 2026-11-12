@@ -26,7 +26,7 @@
             {% translate 'To automatically send an email to a user or e-mail address when this ticket is updated, select the user or enter an e-mail address below.' %}
         </div>
         <div class="card-body">
-            <!-- Nav tabs -->
+            <!-- 导航选项卡。 -->
             <ul class="nav nav-tabs">
                 <li class="nav-item">
                     <a class="nav-link{% if not form.errors.user %} active{% endif %}" href="#EmailCC" data-bs-toggle="tab">
@@ -46,7 +46,7 @@
                 <ul>{{ form.non_field_errors }}</ul>
             {% endif %}
 
-            <!-- Tab panes -->
+            <!-- 选项卡内容面板。 -->
             <div class="tab-content">
                 <div class="tab-pane{% if not form.errors.user %} in active{% endif %}" id="EmailCC">
                     <h4>{% translate 'Add Email' %}</h4>
@@ -98,7 +98,7 @@
                 </div>
             </div>
         </div>
-        <!-- /.card-body -->
+        <!-- card-body 区域结束。 -->
     </div>
-    <!-- /.card -->
+    <!-- card 容器结束。 -->
 {% endblock %}

@@ -1,17 +1,10 @@
-"""django-helpdesk demodesk URL Configuration
-
-The `urlpatterns` list routes URLs to views. For more information please see:
-    https://docs.djangoproject.com/en/1.10/topics/http/urls/
-Examples:
-Function views
-    1. Add an import:  from my_app import views
-    2. Add a URL to urlpatterns:  url(r'^$', views.home, name='home')
-Class-based views
-    1. Add an import:  from other_app.views import Home
-    2. Add a URL to urlpatterns:  url(r'^$', Home.as_view(), name='home')
-Including another URLconf
-    1. Import the include() function: from django.conf.urls import url, include
-    2. Add a URL to urlpatterns:  url(r'^blog/', include('blog.urls'))
+"""
+django-helpdesk 演示项目的 URL 配置。
+urlpatterns 将网址映射到视图。详情：https://docs.djangoproject.com/en/1.10/topics/http/urls/
+原始示例使用旧版 url() 写法：
+函数视图：from my_app import views；url(r'^$', views.home, name='home')。
+类视图：from other_app.views import Home；url(r'^$', Home.as_view(), name='home')。
+接入子路由：from django.conf.urls import url, include；url(r'^blog/', include('blog.urls'))。
 """
 
 from django.conf import settings
@@ -19,10 +12,7 @@ from django.conf.urls.static import static
 from django.contrib import admin
 from django.urls import include, path
 
-# The following uses the static() helper function,
-# which only works when in development mode (using DEBUG).
-# For a real deployment, you'd have to properly configure a media server.
-# For more information, see:
+# 下方 static() 辅助函数仅在 DEBUG 开启的开发环境中生效。正式部署应单独配置媒体文件服务，详情见下方文档。
 # https://docs.djangoproject.com/en/1.10/howto/static-files/
 
 urlpatterns = [

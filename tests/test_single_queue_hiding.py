@@ -1,9 +1,5 @@
 """
-When only a single queue is configured, there is nothing meaningful for a
-user to choose, so the queue selector should be hidden (and default to that
-queue) rather than shown as a single-option dropdown.
-
-See: https://github.com/django-helpdesk/django-helpdesk/issues/289
+仅有一个队列时应隐藏选择器并默认选中该队列，而不是显示单选项下拉框。参见 https://github.com/django-helpdesk/django-helpdesk/issues/289
 """
 
 from django import forms

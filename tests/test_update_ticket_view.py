@@ -14,25 +14,25 @@ class UpdateTicketViewTests(TestCase):
             username="testuser", password="pass123", is_staff=True
         )
 
-        # Create a sample ticket
+        # 创建示例工单。
         self.ticket = Ticket.objects.create(
             title="Sample ticket", queue=self.queue, submitter_email="test@example.com"
         )
 
     def test_redirect_after_login_does_not_crash(self):
-        """If unauthenticated user tries to update a ticket, they should
-        be redirected to login, and after login, no crash should occur.
+        """
+        匿名用户尝试更新工单时应跳转登录；登录后再次访问不得崩溃。
         """
         url = reverse("helpdesk:update", kwargs={"ticket_id": self.ticket.id})
 
-        # Try to access update page without login
+        # 未登录时尝试访问更新页面。
         response = self.client.get(url)
-        self.assertEqual(response.status_code, 302)  # redirect to login
+        self.assertEqual(response.status_code, 302)  # 重定向到登录页。
 
-        # Log in
+        # 登录。
         self.client.login(username="testuser", password="pass123")
 
-        # Try accessing again (simulating redirect after login)
+        # 再次访问，模拟登录后的重定向。
         response = self.client.get(url)
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Sample ticket")
@@ -60,7 +60,9 @@ class UpdateTicketCustomFieldsTests(TestCase):
         )
 
     def test_custom_field_persists_after_invalid_post(self):
-        """Custom fields should still be shown after form validation errors."""
+        """
+        表单校验出错后，自定义字段仍应显示。
+        """
 
         url = reverse("helpdesk:update", kwargs={"ticket_id": self.ticket.id})
 
@@ -73,10 +75,10 @@ class UpdateTicketCustomFieldsTests(TestCase):
             url,
             {
                 "queue": self.queue.id,
-                # "title" missing
+                # 缺少 title 字段。
                 "body": "Test body",
                 "priority": 3,
-                # custom prefix is from CustomFieldMixin
+                # custom_ 前缀来自 CustomFieldMixin。
                 "custom_extra_info": "My custom text",
             },
         )

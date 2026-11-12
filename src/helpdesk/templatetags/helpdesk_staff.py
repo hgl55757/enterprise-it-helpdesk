@@ -1,8 +1,5 @@
 """
-django-helpdesk - A Django powered ticket tracker for small enterprise.
-
-The is_helpdesk_staff template filter returns True if the user qualifies as Helpdesk staff.
-templatetags/helpdesk_staff.py
+django-helpdesk 模板过滤器 is_helpdesk_staff：用户具备服务台工作人员资格时返回 True。
 """
 
 from django.template import Library

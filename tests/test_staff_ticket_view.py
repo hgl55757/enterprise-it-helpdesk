@@ -13,7 +13,7 @@ User = get_user_model()
 
 class StaffTicketViewTests(TestCase):
     """
-    Test suite for the internal staff view to see details of a ticket.
+    工作人员工单详情视图测试。
     """
 
     def setUp(self):
@@ -34,54 +34,51 @@ class StaffTicketViewTests(TestCase):
         self.assertEqual(match.url_name, "view")
 
     def test_anonymous_user_cannot_access(self):
-        # Arrange
+        # 准备测试数据。
         login_url = "{}?next={}".format(reverse("helpdesk:login"), self.url)
 
-        # Act
-        # Make an anonymous user directly access the ticket detail url
+        # 操作：匿名用户直接访问工单详情地址。
         r = self.client.get(self.url)
 
-        # Assert
-        # User should be redirected to login screen
+        # 断言：重定向到登录页面。
         self.assertEqual(r.status_code, HTTPStatus.FOUND)
         self.assertRedirects(r, login_url)
         self.assertTemplateNotUsed(self.template)
 
     def test_staff_user_can_access_ticket_details(self):
-        # Arrange: staff user logs in
+        # 准备：工作人员登录。
         self.client.force_login(self.staff_user)
 
-        # Act
+        # 执行操作。
         r = self.client.get(self.url)
 
-        # Assert
+        # 检查结果。
         self.assertEqual(r.status_code, HTTPStatus.OK)
         self.assertTemplateUsed(r, self.template)
         self.assertNotContains(r, "I should not be on this page")
 
-        # Check basic details
+        # 检查基本详情。
         self.assertContains(r, self.ticket.title)
         self.assertEqual(r.context["ticket"], self.ticket)
 
-        # Check forms in context
+        # 检查上下文中的表单。
         self.assertIsInstance(r.context["form"], TicketForm)
         self.assertIsInstance(r.context["checklist_form"], CreateChecklistForm)
         self.assertIsInstance(r.context["customfields_form"], EditTicketCustomFieldForm)
 
     def test_staff_user_can_assign_ticket_to_herself(self):
-        # Arrange: Make staff user log in
-        # prepare take url with a GET param
+        # 准备：工作人员登录，并构造带 GET 参数的领取地址。
 
         self.client.force_login(self.staff_user)
         take_url = f"{self.url}?take"
 
-        # Make sure new ticket is not assigned to anyone
+        # 确认新工单尚未分配。
         self.assertIsNone(self.ticket.assigned_to)
 
-        # Act: staff user want to take the ticket for herself
+        # 操作：工作人员领取此工单。
         r = self.client.get(take_url, follow=True)
 
-        # Assert
+        # 检查结果。
         self.ticket.refresh_from_db()
 
         self.assertEqual(r.status_code, HTTPStatus.OK)

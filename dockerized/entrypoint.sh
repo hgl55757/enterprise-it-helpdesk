@@ -1,5 +1,5 @@
 #!/bin/bash
-# Install extra deps from /opt/extra-deps.txt if it exists
+# 若存在 /opt/extra-deps.txt，安装其中的额外依赖。
 if [ -f /opt/extra-dependencies.txt ]; then
     pip install -r /opt/extra-dependencies.txt
 fi
@@ -9,11 +9,11 @@ if python manage.py showmigrations | grep '\[ \]\|^[a-z]' | grep '[  ]' -B 1; th
     python manage.py migrate --noinput                # Apply database migrations
 fi
 
-# Starting cron to check emails
+# 启动 cron，定期检查邮件。
 printenv > /etc/env
 env | awk -F= '{printf "export %s=\"%s\"\n", $1, $2}' > /etc/env
 cron &&
-# Start Gunicorn processes
+# 启动 Gunicorn 进程。
 echo Starting Gunicorn.
 exec gunicorn dockerized.config.wsgi:application \
 	   --name django-helpdesk \

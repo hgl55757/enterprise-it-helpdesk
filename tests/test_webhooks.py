@@ -1,4 +1,4 @@
-# Set up a test weberver listeining on localhost:8123 for webhooks
+# 在 localhost:8123 启动测试 Web 服务器，接收 Webhook。
 import http.server
 import json
 import logging
@@ -75,7 +75,7 @@ class WebhookServer(http.server.HTTPServer):
     def start(self):
         self.thread = threading.Thread(target=self.serve_forever)
         self.thread.daemon = (
-            True  # Set as a daemon so it will be killed once the main thread is dead
+            True  # 设为守护线程，主线程结束时一并退出。
         )
         self.thread.start()
 

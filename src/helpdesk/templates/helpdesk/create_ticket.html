@@ -62,9 +62,9 @@
 {% block helpdesk_js %}
     {{ form.media.js }}
     <script>
-        // this function listens for changes on any file input, and
-        // emits the appropriate event to update the input's text.
-        // Needed to have properly styled file input buttons! (this really shouldn't be this hard...)
+        // 监听任意文件输入框的变化，
+        // 触发事件更新输入框显示文字。
+        // 用于让文件选择按钮正确应用样式。
         $(document).on('change', ':file', function () {
             const input = $(this),
                 inputWidgetNum = $(this).attr('id').split("file")[1],

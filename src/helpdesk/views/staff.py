@@ -1,10 +1,9 @@
 """
-django-helpdesk - A Django powered ticket tracker for small enterprise.
+django-helpdesk：基于 Django、面向小型企业的工单跟踪系统。
 
 (c) Copyright 2008-2026 Jutda. All Rights Reserved. See LICENSE for details.
 
-views/staff.py - The bulk of the application - provides most business logic and
-                 renders all staff-facing views.
+views/staff.py：应用的主要业务逻辑，负责渲染面向工作人员的页面。
 """
 
 from __future__ import annotations
@@ -119,10 +118,9 @@ Query = get_query_class()
 
 
 def _get_queue_choices(queues):
-    """Return list of `choices` array for html form for given queues
-
-    idea is to return only one choice if there is only one queue or add empty
-    choice at the beginning of the list, if there are more queues
+    """
+    根据给定的服务队列，生成 HTML 表单所需的 choices 选项列表。
+    只有一个队列时，只返回该选项；有多个队列时，在列表开头添加空选项。
     """
     queue_choices = []
     if len(queues) > 1:
@@ -146,13 +144,13 @@ def get_form_extra_kwargs(user) -> dict[str, object]:
     }
 
 
-# Sort keys the dashboard templates actually emit (see
-# templates/helpdesk/include/tickets.html and include/unassigned.html),
-# optionally prefixed with "-" for a descending sort. These values land
-# straight in order_by(), so anything else has to be dropped: an unvalidated
-# key lets a sort traverse arbitrary relations (e.g. ?una_sort=queue__email_box_pass
-# orders the unassigned tickets by a queue's plaintext mailbox password),
-# turning row ordering into a side channel over unrelated tables.
+# 仪表盘模板实际使用的排序键，参见
+# templates/helpdesk/include/tickets.html 和 include/unassigned.html。
+# 可添加前缀 "-" 表示降序。这些值会直接传给 order_by()，
+# 因此必须丢弃允许列表之外的值，否则排序字段可以跨越任意关联，
+# 例如 ?una_sort=queue__email_box_pass 会按队列邮箱的明文密码排序，
+# 使未分配工单的行顺序泄露其他表中敏感信息的相对关系，
+# 形成排序侧信道。
 DASHBOARD_ALLOWED_SORTS = {
     "created",
     "id",
@@ -167,11 +165,9 @@ DASHBOARD_DEFAULT_SORT = "-created"
 
 def get_dashboard_sort(request, param, default=DASHBOARD_DEFAULT_SORT):
     """
-    Read a dashboard sort parameter from the query string and only return it if
-    it is on the allowlist, falling back to `default` otherwise. Silently
-    falling back rather than raising keeps a stale bookmark or a customised
-    template from breaking the page, and matches how ticket_list() already
-    handles its own `sort` parameter.
+    从查询字符串读取仪表盘排序参数，仅接受允许列表中的值，否则使用 default。
+    采用静默回退，避免旧书签或自定义模板中的无效参数导致页面报错。
+    这与 ticket_list() 处理 sort 参数的方式保持一致。
     """
     sorting = request.GET.get(param) or default
     field = sorting.removeprefix("-")
@@ -183,23 +179,22 @@ def get_dashboard_sort(request, param, default=DASHBOARD_DEFAULT_SORT):
 @helpdesk_staff_member_required
 def dashboard(request):
     """
-    A quick summary overview for users: A list of their own tickets, a table
-    showing ticket counts by queue/status, and a list of unassigned tickets
-    with options for them to 'Take' ownership of said tickets.
+    显示用户的工单概览：本人相关工单列表、按队列与状态统计的数量表，
+    以及可由工作人员主动领取的未分配工单列表。
     """
-    # user settings num tickets per page
+    # 从用户设置中获取每页工单数量
     if request.user.is_authenticated and hasattr(request.user, "usersettings_helpdesk"):
         tickets_per_page = request.user.usersettings_helpdesk.tickets_per_page
     else:
         tickets_per_page = 25
 
-    # page vars for the four ticket tables
+    # 四张工单表各自的分页参数
     user_tickets_page = request.GET.get(_("ut_page"), 1)
     user_tickets_closed_resolved_page = request.GET.get(_("utcr_page"), 1)
     all_tickets_reported_by_current_user_page = request.GET.get(_("atrbcu_page"), 1)
     unassigned_tickets_page = request.GET.get(_("una_page"), 1)
 
-    # sorting parameters for each table
+    # 各工单表的排序参数
     user_tickets_sort = get_dashboard_sort(request, "ut_sort")
     user_tickets_closed_sort = get_dashboard_sort(request, "utcr_sort")
     all_tickets_reported_sort = get_dashboard_sort(request, "atrbcu_sort")
@@ -214,12 +209,12 @@ def dashboard(request):
         ],
     )
 
-    # open & reopened tickets, assigned to current user
+    # 分配给当前用户的待处理及重新打开的工单
     tickets = active_tickets.filter(
         assigned_to=request.user,
     ).order_by(user_tickets_sort)
 
-    # closed & resolved tickets, assigned to current user
+    # 分配给当前用户的已关闭及已解决工单
     tickets_closed_resolved = (
         Ticket.objects.select_related("queue")
         .filter(
@@ -239,12 +234,12 @@ def dashboard(request):
         assigned_to__isnull=True, queue__in=user_queues
     ).order_by(unassigned_tickets_sort)
     kbitems = None
-    # Teams mode uses assignment via knowledge base items so exclude tickets assigned to KB items
+    # 团队模式通过知识库条目分配工单，因此排除已分配给知识库条目的工单
     if helpdesk_settings.HELPDESK_TEAMS_MODE_ENABLED:
         unassigned_tickets = unassigned_tickets.filter(kbitem__isnull=True)
         kbitems = huser.get_assigned_kb_items()
 
-    # all tickets, reported by current user
+    # 当前用户提交的所有工单
     all_tickets_reported_by_current_user = ""
     email_current_user = request.user.email
     if email_current_user:
@@ -261,12 +256,12 @@ def dashboard(request):
     )
     basic_ticket_stats = calc_basic_ticket_stats(tickets_in_queues)
 
-    # The following query builds a grid of queues & ticket statuses,
-    # to be displayed to the user. EG:
-    #          Open  Resolved
-    # Queue 1    10     4
-    # Queue 2     4    12
-    # code never used (and prone to sql injections)
+    # 下方查询构建按服务队列和工单状态划分的数量表，
+    # 展示给用户，例如：
+    #          待处理  已解决
+    # 队列 1      10      4
+    # 队列 2       4     12
+    # 以下旧代码未使用，且存在 SQL 注入风险
     # queues = HelpdeskUser(request.user).get_queues().values_list('id', flat=True)
     # from_clause = """FROM    helpdesk_ticket t,
     #                 helpdesk_queue q"""
@@ -276,7 +271,7 @@ def dashboard(request):
     # else:
     #     where_clause = """WHERE   q.id = t.queue_id"""
 
-    # get user assigned tickets page
+    # 获取分配给当前用户的工单分页结果
     paginator = Paginator(tickets, tickets_per_page)
     try:
         tickets = paginator.page(user_tickets_page)
@@ -285,7 +280,7 @@ def dashboard(request):
     except EmptyPage:
         tickets = paginator.page(paginator.num_pages)
 
-    # get user completed tickets page
+    # 获取当前用户已完成工单的分页结果
     paginator = Paginator(tickets_closed_resolved, tickets_per_page)
     try:
         tickets_closed_resolved = paginator.page(user_tickets_closed_resolved_page)
@@ -294,7 +289,7 @@ def dashboard(request):
     except EmptyPage:
         tickets_closed_resolved = paginator.page(paginator.num_pages)
 
-    # get user submitted tickets page
+    # 获取当前用户提交工单的分页结果
     paginator = Paginator(all_tickets_reported_by_current_user, tickets_per_page)
     try:
         all_tickets_reported_by_current_user = paginator.page(
@@ -305,7 +300,7 @@ def dashboard(request):
     except EmptyPage:
         all_tickets_reported_by_current_user = paginator.page(paginator.num_pages)
 
-    # get unassigned tickets page
+    # 获取未分配工单的分页结果
     paginator = Paginator(unassigned_tickets, tickets_per_page)
     try:
         unassigned_tickets = paginator.page(unassigned_tickets_page)
@@ -333,10 +328,10 @@ def dashboard(request):
 
 
 def ticket_perm_check(request, ticket):
-    # can_access_ticket() only. Testing can_access_queue() first denied before
-    # the assignment branch could ever apply, which made a ticket assigned to
-    # the user unreachable when it lived outside their queues, and left that
-    # branch of can_access_ticket() dead.
+    # 只调用 can_access_ticket()。若先调用 can_access_queue()，
+    # 会在检查“工单已分配给当前用户”的分支之前拒绝访问，
+    # 导致用户无法打开队列权限范围之外却已分配给自己的工单，
+    # 使 can_access_ticket() 中的分配判断分支无法生效。
     if not HelpdeskUser(request.user).can_access_ticket(ticket):
         raise PermissionDenied()
 
@@ -362,12 +357,14 @@ def delete_ticket(request, ticket_id):
 
 @helpdesk_staff_member_required
 def followup_edit(request, ticket_id, followup_id):
-    """Edit followup options with an ability to change the ticket."""
+    """
+    编辑处理记录的选项，并允许更改其所属工单。
+    """
     ticket = get_object_or_404(Ticket, id=ticket_id)
     ticket_perm_check(request, ticket)
-    # Bound to the ticket the caller was just authorized for. Resolving the two
-    # ids independently only proved access to the one in the URL, which let a
-    # permitted ticket id be paired with a follow-up from any other queue.
+    # 将处理记录限定到调用者刚通过权限检查的工单。
+    # 若分别按两个 ID 查询，只能证明用户可访问网址中的工单，
+    # 却可能把它与其他任意队列的处理记录配对，造成越权。
     followup = get_object_or_404(FollowUp, id=followup_id, ticket=ticket)
 
     if request.method == "GET":
@@ -382,9 +379,9 @@ def followup_edit(request, ticket_id, followup_id):
             }
         )
 
-        # Modify the ticket field queryset to include current ticket + all open tickets
+        # 将所属工单字段的可选范围设为当前工单与所有可选的未关闭工单
         if ticket.status not in Ticket.OPEN_STATUSES:
-            # If current ticket is closed, add it to the queryset
+            # 若当前工单已关闭，仍将它加入可选查询集
             form.fields["ticket"].queryset = (
                 HelpdeskUser(request.user)
                 .accessible_tickets()
@@ -393,7 +390,7 @@ def followup_edit(request, ticket_id, followup_id):
                 .order_by("-id")
             )
         else:
-            # If ticket is open, just show open tickets
+            # 当前工单未关闭时，只提供未关闭工单作为选项
             form.fields["ticket"].queryset = (
                 HelpdeskUser(request.user)
                 .accessible_tickets()
@@ -418,7 +415,7 @@ def followup_edit(request, ticket_id, followup_id):
     elif request.method == "POST":
         form = EditFollowUpForm(request.POST)
 
-        # Needed to allow editing of closed tickets followups
+        # 允许编辑已关闭工单的处理记录
         original_ticket = get_object_or_404(Ticket, id=followup.ticket.id)
         form.fields["ticket"].queryset = (
             HelpdeskUser(request.user)
@@ -448,8 +445,8 @@ def followup_edit(request, ticket_id, followup_id):
                 else:
                     return HttpResponseRedirect(copied.get_absolute_url())
         elif form.is_valid():
-            # Edit in place: a copy would lose the message ID and the
-            # TicketChange rows, which cascade away with the old row.
+            # 直接修改原记录；若复制后删除旧记录，会丢失邮件消息 ID，
+            # 且关联的 TicketChange 会随旧记录级联删除。
             followup.title = form.cleaned_data["title"]
             followup.ticket = form.cleaned_data["ticket"]
             followup.comment = form.cleaned_data["comment"]
@@ -459,10 +456,10 @@ def followup_edit(request, ticket_id, followup_id):
             followup.save()
             return HttpResponseRedirect(reverse("helpdesk:view", args=[ticket.id]))
 
-        # An invalid form used to fall off the end of the view and return None.
-        # Scoping the ticket queryset makes that reachable: an id outside the
-        # caller's queues is now a validation error rather than an accepted
-        # value, and a rejected request deserves the form back with its errors.
+        # 旧实现遇到无效表单时会执行到函数末尾，返回 None。
+        # 限制工单查询范围后，提交范围之外的 ID 会触发表单校验错误，
+        # 不再被当作有效值接受；此时应重新展示表单及其错误信息，
+        # 而不是让视图无响应返回值。
         ticketcc_string = return_ticketccstring_and_show_subscribe(
             request.user, ticket
         )[0]
@@ -481,7 +478,9 @@ def followup_edit(request, ticket_id, followup_id):
 
 @helpdesk_staff_member_required
 def followup_delete(request, ticket_id, followup_id):
-    """followup delete for superuser"""
+    """
+    供超级用户删除处理记录。
+    """
 
     ticket = get_object_or_404(Ticket, id=ticket_id)
     if not request.user.is_superuser:
@@ -493,13 +492,17 @@ def followup_delete(request, ticket_id, followup_id):
 
 
 def get_followups_for_ticket(ticket):
-    """Returns the ticket's follow ups, ordered per HELPDESK_FOLLOWUP_NEWEST_FIRST."""
+    """
+    返回工单的处理记录，按 HELPDESK_FOLLOWUP_NEWEST_FIRST 配置排序。
+    """
     order = "-date" if helpdesk_settings.HELPDESK_FOLLOWUP_NEWEST_FIRST else "date"
     return ticket.followup_set.order_by(order)
 
 
 def get_attachments_for_ticket(ticket):
-    """Returns all of the ticket's attachments across its follow ups, most recent first."""
+    """
+    返回工单所有处理记录的附件，最新的排在前面。
+    """
     return (
         FollowUpAttachment.objects.filter(followup__ticket=ticket)
         .select_related("followup")
@@ -513,9 +516,9 @@ def view_ticket(request, ticket_id):
     try:
         ticket_perm_check(request, ticket)
     except PermissionDenied:
-        # Identified by id only. Ticket.__str__ includes the title, so
-        # interpolating the object echoed the title of a ticket the user was
-        # just refused, turning the denial itself into a disclosure.
+        # 拒绝访问时只显示工单 ID。Ticket.__str__ 包含标题，
+        # 若直接将工单对象插入提示，会泄露用户刚被拒绝访问的工单标题，
+        # 使拒绝信息本身成为信息泄露渠道。
         messages.error(
             request,
             _("You don't have permission to view ticket %(ticket_id)s.")
@@ -528,8 +531,8 @@ def view_ticket(request, ticket_id):
         return return_to_ticket(request.user, ticket)
 
     if "subscribe" in request.GET:
-        # Allow the user to subscribe him/herself to the ticket whilst viewing
-        # it.
+        # 允许用户在查看工单时，
+        # 将自己添加为关注者。
         show_subscribe = return_ticketccstring_and_show_subscribe(request.user, ticket)[
             1
         ]
@@ -580,18 +583,18 @@ def view_ticket(request, ticket_id):
         checklist.save()
 
         checklist_template = checklist_form.cleaned_data.get("checklist_template")
-        # Add predefined tasks if template has been selected
+        # 已选择模板时，添加预定义的检查任务
         if checklist_template:
             checklist.create_tasks_from_template(checklist_template)
 
         return redirect("helpdesk:edit_ticket_checklist", ticket.id, checklist.id)
 
-    # Both dependency directions expose the id and title of the other ticket, so
-    # they are scoped to what this user may open. Without it, opening a ticket of
-    # your own disclosed the title of any ticket linked to it, in any queue, with
-    # no id manipulation needed.
+    # 两个方向的依赖关系都会暴露对方工单的 ID 和标题，
+    # 因此均需限制到当前用户可访问的工单。否则用户只需打开自己的工单，
+    # 就可能看到任意队列中与之关联的其他工单标题，
+    # 无需修改任何请求 ID。
     reachable = HelpdeskUser(request.user).accessible_tickets()
-    # List open tickets on top
+    # 将未关闭的工单排在前面
     dependencies = (
         ticket.ticketdependency.filter(depends_on__in=reachable)
         .annotate(
@@ -603,7 +606,7 @@ def view_ticket(request, ticket_id):
     )
     resolves = ticket.depends_on.filter(ticket__in=reachable)
 
-    # add custom fields to further details panel
+    # 在详细信息面板中添加自定义字段
     customfields_form = EditTicketCustomFieldForm(None, instance=ticket)
 
     return render(
@@ -693,12 +696,11 @@ def delete_ticket_checklist(request, ticket_id, checklist_id):
 def get_ticket_from_request_with_authorisation(
     request: WSGIRequest, ticket_id: str, public: bool
 ) -> Ticket:
-    """Gets a ticket from the public status and if the user is authenticated and
-    has permissions to update tickets
+    """
+    根据公开访问标识获取工单；对已认证用户，检查其更新工单的权限。
 
-    Raises:
-        Http404 when the ticket can not be found or the user lacks permission
-
+    异常：
+        找不到工单或用户无权访问时，抛出 Http404。
     """
     if not (
         public
@@ -720,28 +722,28 @@ def get_ticket_from_request_with_authorisation(
         except (Ticket.DoesNotExist, ValueError):
             raise PermissionDenied()
 
-    # Staff branch: scoped to the queues this user may open, so the POST side of
-    # an update cannot reach further than its GET side.
+    # 工作人员分支：将工单限定在用户可访问的队列范围内，
+    # 避免 POST 更新请求能够访问 GET 页面无法访问的工单。
     return get_object_or_404(
         HelpdeskUser(request.user).accessible_tickets(), id=ticket_id
     )
 
 
 def get_due_date_from_form_or_ticket(form, ticket: Ticket) -> datetime.date | None:
-    """Tries to locate the due date for a ticket from the form
-    'due_date' parameter or the `due_date_*` parameters.
+    """
+    尝试从表单的 due_date 参数或 due_date_* 分项参数中解析工单截止时间。
     """
     due_date = form.cleaned_data.get("due_date") or None
     if due_date is None:
         due_date_year = int(form.cleaned_data.get("due_date_year", 0))
         due_date_month = int(form.cleaned_data.get("due_date_month", 0))
         due_date_day = int(form.cleaned_data.get("due_date_day", 0))
-        # old way, probably deprecated?
+        # 旧方式，可能已弃用？
         if not (due_date_year and due_date_month and due_date_day):
             due_date = ticket.due_date
         else:
-            # NOTE: must be an easier way to create a new date than doing it
-            # this way?
+            # 注意：是否有比当前写法更简单的
+            # 日期创建方式？
             if ticket.due_date:
                 due_date = ticket.due_date
             else:
@@ -769,17 +771,17 @@ def save_ticket_update(form, ticket, user):
     priority = int(form.cleaned_data.get("priority", ticket.priority))
     queue = int(form.cleaned_data.get("queue", ticket.queue.id))
 
-    # custom fields
+    # 自定义字段
     customfields_form = EditTicketCustomFieldForm(
         form.cleaned_data or None, instance=ticket
     )
 
-    # Check if a change happened on checklists
+    # 检查检查清单是否发生变更
     new_checklists = {}
     changes_in_checklists = False
     for checklist in ticket.checklists.all():
         old_completed = set(checklist.tasks.completed().values_list("id", flat=True))
-        # Checklists will not be in the cleaned_data so access the submitted data
+        # 检查清单不在 cleaned_data 中，因此直接读取提交数据
         new_checklist = set(
             map(int, form.data.getlist(f"checklist-{checklist.id}", []))
         )
@@ -787,9 +789,9 @@ def save_ticket_update(form, ticket, user):
         if new_checklist != old_completed:
             changes_in_checklists = True
 
-    # NOTE: jQuery's default for dates is mm/dd/yy
-    # very US-centric but for now that's the only format supported
-    # until we clean up code to internationalize a little more
+    # 注意：jQuery 日期格式默认是 mm/dd/yy，
+    # 此格式偏向美国习惯，目前仅支持该格式，
+    # 有待进一步完善国际化处理。
     due_date = get_due_date_from_form_or_ticket(form, ticket)
     no_changes = all(
         [
@@ -831,7 +833,9 @@ def save_ticket_update(form, ticket, user):
 
 
 def return_to_ticket(user, ticket):
-    """Helper function for update_ticket"""
+    """
+    更新工单流程使用的辅助函数。
+    """
 
     if is_helpdesk_staff(user):
         return HttpResponseRedirect(ticket.get_absolute_url())
@@ -862,8 +866,8 @@ def mass_update(request):
         user = request.user
         action = "assign"
     elif action == "merge":
-        # Redirect to the Merge View with selected tickets id in the GET
-        # request
+        # 将选中的工单 ID 放入 GET 参数，
+        # 跳转到合并页面。
         return redirect(
             reverse("helpdesk:merge_tickets")
             + "?"
@@ -926,7 +930,7 @@ def mass_update(request):
                 user=request.user,
                 new_status=Ticket.CLOSED_STATUS,
             )
-            # Send email to Submitter, Owner, Queue CC
+            # 向提交人、处理人和队列抄送地址发送邮件
             context = safe_template_context(t)
             context.update(
                 resolution=t.resolution, queue=queue_template_context(t.queue)
@@ -966,8 +970,8 @@ def mass_update(request):
     return HttpResponseRedirect(reverse("helpdesk:list"))
 
 
-# Prepare ticket attributes which will be displayed in the table to choose
-# which value to keep when merging
+# 准备在合并选择表格中展示的工单属性，
+# 供用户选择各字段要保留的值。
 TICKET_ATTRIBUTES = (
     ("created", _("Created date")),
     ("due_date", _("Due on")),
@@ -984,12 +988,12 @@ def merge_ticket_values(
 ) -> None:
     for ticket in tickets:
         ticket.values = {}
-        # Prepare the value for each attributes of this ticket
+        # 准备此工单各属性的值
         for attribute, __ in TICKET_ATTRIBUTES:
             value = getattr(ticket, attribute, TicketCustomFieldValue.default_value)
-            # Check if attr is a get_FIELD_display
+            # 检查属性是否为 get_FIELD_display 方法
             if attribute.startswith("get_") and attribute.endswith("_display"):
-                # Hack to call methods like get_FIELD_display()
+                # 动态调用 get_FIELD_display() 一类的方法
                 value = getattr(
                     ticket, attribute, TicketCustomFieldValue.default_value
                 )()
@@ -997,7 +1001,7 @@ def merge_ticket_values(
                 "value": value,
                 "checked": str(ticket.id) == request.POST.get(attribute),
             }
-        # Prepare the value for each custom fields of this ticket
+        # 准备此工单各自定义字段的值
         for custom_field in custom_fields:
             try:
                 value = ticket.ticketcustomfieldvalue_set.get(field=custom_field).value
@@ -1012,7 +1016,7 @@ def merge_ticket_values(
 def redirect_from_chosen_ticket(
     request, chosen_ticket, tickets, custom_fields
 ) -> HttpResponseRedirect:
-    # Save ticket fields values
+    # 保存工单普通字段的值
     for attribute, __ in TICKET_ATTRIBUTES:
         id_for_attribute = request.POST.get(attribute)
         if id_for_attribute != chosen_ticket.id:
@@ -1021,15 +1025,15 @@ def redirect_from_chosen_ticket(
             except (Ticket.DoesNotExist, ValueError):
                 continue
 
-            # Check if attr is a get_FIELD_display
+            # 检查属性是否为 get_FIELD_display 方法
             if attribute.startswith("get_") and attribute.endswith("_display"):
-                # Keep only the FIELD part
+                # 仅保留其中的 FIELD 字段名部分
                 attribute = attribute[4:-8]
-            # Get value from selected ticket and then save it on
-            # the chosen ticket
+            # 从选中的来源工单读取值，
+            # 保存到目标主工单。
             value = getattr(selected_ticket, attribute)
             setattr(chosen_ticket, attribute, value)
-    # Save custom fields values
+    # 保存自定义字段的值
     for custom_field in custom_fields:
         id_for_custom_field = request.POST.get(custom_field.name)
         if id_for_custom_field != chosen_ticket.id:
@@ -1038,8 +1042,8 @@ def redirect_from_chosen_ticket(
             except (Ticket.DoesNotExist, ValueError):
                 continue
 
-            # Check if the value for this ticket custom field
-            # exists
+            # 检查此工单的自定义字段值
+            # 是否已经存在。
             try:
                 value = selected_ticket.ticketcustomfieldvalue_set.get(
                     field=custom_field
@@ -1047,8 +1051,8 @@ def redirect_from_chosen_ticket(
             except TicketCustomFieldValue.DoesNotExist:
                 continue
 
-            # Create the custom field value or update it with the
-            # value from the selected ticket
+            # 新建自定义字段值记录，或使用
+            # 所选来源工单的值更新已有记录。
             custom_field_value, created = (
                 chosen_ticket.ticketcustomfieldvalue_set.get_or_create(
                     field=custom_field, defaults={"value": value}
@@ -1057,18 +1061,18 @@ def redirect_from_chosen_ticket(
             if not created:
                 custom_field_value.value = value
                 custom_field_value.save(update_fields=["value"])
-    # Save changes
+    # 保存变更
     chosen_ticket.save()
 
-    # For other tickets, save the link to the ticket in which they have been merged to
-    # and set status to DUPLICATE
+    # 为其他工单保存指向主工单的合并关联，
+    # 并将状态设为 DUPLICATE。
     for ticket in tickets.exclude(id=chosen_ticket.id):
         ticket.merged_to = chosen_ticket
         ticket.status = Ticket.DUPLICATE_STATUS
         ticket.save()
 
-        # Send mail to submitter email and ticket CC to let them
-        # know ticket has been merged
+        # 向提交人和工单抄送关注者发送邮件，
+        # 通知工单已合并。
         context = safe_template_context(ticket)
         if ticket.submitter_email:
             send_templated_mail(
@@ -1083,17 +1087,17 @@ def redirect_from_chosen_ticket(
                 fail_silently=True,
             )
 
-        # Move all followups and update their title to know they
-        # come from another ticket
+        # 移动所有处理记录，并修改标题，
+        # 标明这些记录来自其他工单。
         ticket.followup_set.update(
             ticket=chosen_ticket,
-            # Next might exceed maximum 200 characters limit
+            # 下方生成的标题可能超过 200 字符的长度限制
             title=_("[Merged from #%(id)d] %(title)s")
             % {"id": ticket.id, "title": ticket.title},
         )
 
-        # Add submitter_email, assigned_to email and ticketcc to
-        # chosen ticket if necessary
+        # 必要时，将提交人邮箱、处理人邮箱和抄送关注者
+        # 加入所选主工单。
         chosen_ticket.add_email_to_ticketcc_if_not_in(email=ticket.submitter_email)
         if ticket.assigned_to and ticket.assigned_to.email:
             chosen_ticket.add_email_to_ticketcc_if_not_in(
@@ -1107,10 +1111,9 @@ def redirect_from_chosen_ticket(
 @helpdesk_staff_member_required
 def merge_tickets(request):
     """
-    An intermediate view to merge up to 3 tickets in one main ticket.
-    The user has to first select which ticket will receive the other tickets information and can also choose which
-    data to keep per attributes as well as custom fields.
-    Follow-ups and ticketCC will be moved to the main ticket and other tickets won't be able to receive new answers.
+    合并工单的中间页面，最多可将三张工单合并为一张主工单。
+    用户先选择接收其他工单信息的主工单，再为各普通字段及自定义字段选择保留的值。
+    处理记录和抄送关注者会移到主工单，其他被合并工单不再接收新的回复。
     """
     ticket_select_form = MultipleTicketSelectForm(
         request.GET or None, user=request.user
@@ -1129,7 +1132,7 @@ def merge_tickets(request):
         merge_ticket_values(request, tickets, custom_fields)
 
         if request.method == "POST":
-            # Find which ticket has been chosen to be the main one
+            # 确定用户选择哪张工单作为主工单
             try:
                 chosen_ticket = tickets.get(id=request.POST.get("chosen_ticket"))
             except Ticket.DoesNotExist:
@@ -1157,10 +1160,9 @@ def merge_tickets(request):
 
 
 def check_redirect_on_user_query(request, huser):
-    """If the user is coming from the header/navigation search box, lets' first
-    look at their query to see if they have entered a valid ticket number. If
-    they have, just redirect to that ticket number. Otherwise, we treat it as
-    a keyword search.
+    """
+    处理来自顶部导航搜索框的查询。
+    若输入的是有效工单编号，则直接跳转到对应工单；否则按关键词搜索处理。
     """
     if request.GET.get("search_type", None) == "header":
         query = request.GET.get("q")
@@ -1183,13 +1185,13 @@ def check_redirect_on_user_query(request, huser):
 
         if filter_:
             try:
-                # accessible_tickets(), not get_tickets_in_queues(): searching
-                # a ticket number redirected to a ticket the caller would then
-                # be refused, which confirms the id exists.
+                # 使用 accessible_tickets()，而不是 get_tickets_in_queues()：
+                # 否则按编号搜索可能跳转到用户无权访问的工单，
+                # 间接证实该工单 ID 确实存在。
                 ticket = huser.accessible_tickets().get(**filter_)
                 return HttpResponseRedirect(ticket.staff_url)
             except Ticket.DoesNotExist:
-                # Go on to standard keyword searching
+                # 继续执行普通关键词搜索
                 pass
     return None
 
@@ -1197,13 +1199,13 @@ def check_redirect_on_user_query(request, huser):
 @helpdesk_staff_member_required
 def ticket_list(request: HttpRequest) -> HttpResponse:
     """
-    Main ticket list view that shows a datatable with different filters.
+    工单列表主页面，使用支持多种筛选条件的数据表展示工单。
     """
 
     huser = HelpdeskUser(request.user)
 
-    # Query_params will hold a dictionary of parameters relating to
-    # a query, to be saved if needed:
+    # query_params 保存与查询相关的参数字典，
+    # 需要时可将它保存为常用查询。
     query_params = {
         "filtering": {},
         "filtering_null": {},
@@ -1264,7 +1266,7 @@ def ticket_list(request: HttpRequest) -> HttpResponse:
 
     filters_applied = FILTERS.intersection(request.GET)
 
-    # If searching from Nav bar search -> redirect to ticket detail
+    # 从导航栏搜索时，尝试跳转到具体工单的详情页
     redirect = check_redirect_on_user_query(request, huser)
     if redirect:
         return redirect
@@ -1278,7 +1280,7 @@ def ticket_list(request: HttpRequest) -> HttpResponse:
         pass
 
     elif not filters_applied:
-        # Fall-back if no querying is being done
+        # 没有查询条件时使用默认值
         query_params = deepcopy(default_query_params)
 
     else:
@@ -1286,11 +1288,11 @@ def ticket_list(request: HttpRequest) -> HttpResponse:
             if request.GET.get(param) is not None:
                 patterns = request.GET.getlist(param)
                 if not patterns:
-                    # Caters for the case where the filter is only a null filter
+                    # 处理筛选条件仅包含空值筛选的情况
                     continue
                 try:
                     minus_1_ndx = patterns.index("-1")
-                    # Must have the value so remove it and configure to use OR filter on NULL
+                    # 存在实际筛选值时移除空值标记，改为与 NULL 条件做 OR 组合
                     patterns.pop(minus_1_ndx)
                     query_params["filtering_null"][filter_null_params[param]] = True
                 except ValueError:
@@ -1309,10 +1311,10 @@ def ticket_list(request: HttpRequest) -> HttpResponse:
         if date_to:
             query_params["filtering"]["created__lte"] = date_to
 
-        # KEYWORD SEARCHING
+        # 关键词搜索
         query_params["search_string"] = request.GET.get("q", "")
 
-        # SORTING
+        # 排序
         sort = request.GET.get("sort", None)
         sortreverse = request.GET.get("sortreverse", None)
         query_params["sorting"] = sort if sort in ALLOWED_SORTS else "created"
@@ -1324,7 +1326,7 @@ def ticket_list(request: HttpRequest) -> HttpResponse:
         Q(user=request.user) | Q(shared__exact=True)
     )
 
-    # Search notice message
+    # 搜索提示信息
     search_message = ""
     is_sqlite = settings.DATABASES["default"]["ENGINE"].endswith("sqlite")
     user_is_searching = query_params.get("search_string")
@@ -1387,8 +1389,8 @@ def load_saved_query(request, query_params=None):
             raise QueryLoadError()
 
         try:
-            # we get a string like: b'stuff'
-            # so leave of the first two chars (b') and last (')
+            # 转换后得到的字符串形如 b'stuff'，
+            # 因此移除开头两个字符 b' 及末尾的引号。
             if saved_query.query.startswith("b'"):
                 b64query = saved_query.query[2:-1]
             else:
@@ -1403,9 +1405,9 @@ def load_saved_query(request, query_params=None):
 @api_view(["GET"])
 def datatables_ticket_list(request, query):
     """
-    Datatable on ticket_list.html uses this view from to get objects to display
-    on the table. query_tickets_by_args is at lib.py, DatatablesTicketSerializer is in
-    serializers.py. The serializers and this view use django-rest_framework methods
+    为 ticket_list.html 中的数据表提供展示数据。
+    query_tickets_by_args 定义在 lib.py，DatatablesTicketSerializer 定义在 serializers.py。
+    此视图和序列化器均使用 Django REST framework 的方法。
     """
     query = Query(HelpdeskUser(request.user), base64query=query)
     result = query.get_datatables_context(**request.query_params)
@@ -1476,10 +1478,12 @@ class UpdateTicketView(
         return initial_data
 
     def get_context_data(self, **kwargs):
-        """Insert view context that would be lost after a POST."""
+        """
+        补充 POST 提交后重新展示页面时可能丢失的视图上下文。
+        """
         extra = get_form_extra_kwargs(self.request.user)
         kwargs.update(extra)
-        # Copy all data submitted that is not in the forms defined fields
+        # 将不属于表单已定义字段的提交数据复制到上下文
         form = kwargs.get("form")
         if form is not None and hasattr(form, "data") and form.data:
             form_fields = form.base_fields
@@ -1504,16 +1508,16 @@ class UpdateTicketView(
 
     def get_form_kwargs(self):
         kwargs = super().get_form_kwargs()
-        # The ModelFormMixin adds "instance" which is then a problem in the
+        # ModelFormMixin 会添加 instance 参数，此处需要移除以避免后续不兼容
         kwargs["queue_choices"] = get_user_queues(self.request.user)
         kwargs["body_reqd"] = False
         return kwargs
 
     def get_object(self, queryset=None):
-        # Starts from the authorized queryset rather than the default manager,
-        # so a foreign-queue id is a 404 here as it is in the sibling routes.
-        # Those call ticket_perm_check() after resolving; this class resolves
-        # through the queryset instead, which cannot be forgotten separately.
+        # 从已按权限筛选的查询集查找，而不是使用默认管理器，
+        # 使范围之外的工单 ID 与其他相关路由一样返回 404。
+        # 其他路由在查询后调用 ticket_perm_check()；本类直接通过查询集限制权限，
+        # 避免另外遗漏一次权限检查。
         ticket_id = self.kwargs["ticket_id"]
         return get_object_or_404(
             HelpdeskUser(self.request.user).accessible_tickets(), id=ticket_id
@@ -1527,29 +1531,29 @@ class UpdateTicketView(
             )
         except PermissionDenied:
             return redirect_to_login(self.request.path, settings.LOGIN_URL)
-        # Avoid calling super as it will call the save() method on the form
+        # 不调用父类实现，避免它执行表单的 save() 方法
         save_ticket_update(form, self.ticket, self.request.user)
         return return_to_ticket(self.request.user, self.ticket)
 
 
 @helpdesk_staff_member_required
 def raw_details(request, type_):
-    # TODO: This currently only supports spewing out 'PreSetReply' objects,
-    # in the future it needs to be expanded to include other items. All it
-    # does is return a plain-text representation of an object.
+    # TODO：目前仅支持返回 PreSetReply 对象的文本内容，
+    # 将来需要扩展以支持其他类型的对象。
+    # 此视图仅返回对象的纯文本表示。
 
     if type_ not in ("preset",):
         raise Http404
 
     if type_ == "preset" and request.GET.get("id", False):
-        # A pre-set reply is only readable when it is either global or attached
-        # to one of the queues the requesting user may open. accessible_queues()
-        # rather than get_queues(), which also returns the queues merely offered
-        # by the pickers because they accept public submissions.
+        # 仅允许读取全局预设回复，或关联到用户可访问队列的预设回复。
+        # 应使用 accessible_queues()，而非 get_queues()；
+        # 后者还会返回仅因允许公开提交而出现在选择器中的队列，
+        # 这些队列不一定允许当前用户查看内容。
         queues = HelpdeskUser(request.user).accessible_queues()
-        # distinct() is load bearing: the filter spans the queues m2m, so a reply
-        # attached to several readable queues comes back once per join row and
-        # get() would raise MultipleObjectsReturned on it.
+        # distinct() 必不可少：筛选跨越队列的多对多关系，
+        # 同一回复关联多个可访问队列时，连接查询会返回重复记录，
+        # 导致 get() 抛出 MultipleObjectsReturned。
         try:
             preset = (
                 PreSetReply.objects.filter(
@@ -1560,8 +1564,8 @@ def raw_details(request, type_):
             )
         except (PreSetReply.DoesNotExist, ValueError):
             raise Http404
-        # The body is user supplied content echoed back into a textarea, so it
-        # must never be served as HTML, nor be allowed to be sniffed as such.
+        # 正文是用户提供、将回填到文本框中的内容，必须按纯文本返回，
+        # 不能作为 HTML 提供，也不能允许浏览器将其嗅探为 HTML。
         response = HttpResponse(preset.body, content_type="text/plain; charset=utf-8")
         response["X-Content-Type-Options"] = "nosniff"
         return response
@@ -1615,8 +1619,9 @@ def rss_list(request):
 
 @helpdesk_staff_member_required
 def report_index(request: HttpRequest) -> HttpResponse:
-    """Index page to generate or explore various kinds of reports based on either
-    a user or a queue."""
+    """
+    报表入口页面，用于按用户或服务队列生成、查看不同类型的报表。
+    """
 
     qs = Ticket.objects.select_related("queue", "assigned_to")
 
@@ -1628,11 +1633,11 @@ def report_index(request: HttpRequest) -> HttpResponse:
     basic_ticket_stats = calc_basic_ticket_stats(tickets)
     customers = qs.values("submitter_email").distinct().count()
 
-    # The following query builds a grid of queues & ticket statuses,
-    # to be displayed to the user. EG:
-    #          Open  Resolved
-    # Queue 1    10     4
-    # Queue 2     4    12
+    # 下方查询构建按服务队列和工单状态划分的数量表，
+    # 展示给用户，例如：
+    #          待处理  已解决
+    # 队列 1      10      4
+    # 队列 2       4     12
     dash_tickets = []
     queues = user_queues or Queue.objects.all()
     for queue in queues:
@@ -1723,7 +1728,7 @@ def update_summary_tables(report_queryset, report, summarytable, summarytable2):
 @helpdesk_staff_member_required
 def run_report(request: HttpRequest, report: str) -> HttpResponse:
     """
-    Generic view to generate reports for a specific user or queue.
+    为指定用户或服务队列生成报表的通用视图。
     """
     ALLOWED_REPORTS = (
         "userstatus",
@@ -1739,7 +1744,7 @@ def run_report(request: HttpRequest, report: str) -> HttpResponse:
     index_url = reverse("helpdesk:report_index")
     qs = Ticket.objects.select_related("assigned_to", "queue")
 
-    # Validate report type and save query
+    # 校验报表类型，并保存查询
     if not qs.exists() or report not in ALLOWED_REPORTS:
         return HttpResponseRedirect(index_url)
 
@@ -1754,9 +1759,9 @@ def run_report(request: HttpRequest, report: str) -> HttpResponse:
     if request.GET.get("saved_query", None):
         Query(report_queryset, query_to_base64(query_params))
 
-    # Prepare data
+    # 准备数据
     summarytable = defaultdict(int)
-    # a second table for more complex queries
+    # 使用第二张表处理更复杂的查询
     summarytable2 = defaultdict(int)
 
     first_ticket = Ticket.objects.all().order_by("created")[0]
@@ -1767,7 +1772,7 @@ def run_report(request: HttpRequest, report: str) -> HttpResponse:
     last_month = last_ticket.created.month
     last_year = last_ticket.created.year
 
-    # Build periods
+    # 构建统计时间区间
     periods = []
     year, month = first_year, first_month
     working = True
@@ -1850,12 +1855,12 @@ def run_report(request: HttpRequest, report: str) -> HttpResponse:
 
     column_headings = [col1heading] + possible_options
 
-    # Prepare a dict to store totals for each possible option
+    # 用字典保存每个可选项的汇总值
     table, totals = get_report_table_and_totals(header1, summarytable, possible_options)
-    # Pivot the data so that 'header1' fields are always first column
-    # in the row, and 'possible_options' are always the 2nd - nth columns.
+    # 对数据进行透视，将 header1 字段放在每行第一列，
+    # possible_options 对应各项依次放在第二列到最后一列。
 
-    # Add total row to table
+    # 向表格添加合计行
     total_data = ["Total"]
     for hdr in possible_options:
         val = totals[hdr]
@@ -1863,7 +1868,7 @@ def run_report(request: HttpRequest, report: str) -> HttpResponse:
             val = round(val, 2)
         total_data.append(str(val))
 
-    # Chart.js data
+    # Chart.js 图表数据
     y_label = _("Number of tickets")
     labels = possible_options
     datasets = [{"label": row[0], "data": row[1:]} for row in table]
@@ -1907,7 +1912,7 @@ def saved_searches_list(request):
 def save_query(request):
     title = request.POST.get("title", None)
     shared = request.POST.get("shared", False)
-    if shared == "on":  # django only translates '1', 'true', 't' into True
+    if shared == "on":  # Django 仅将字符串 1、true、t 转换为 True
         shared = True
     query_encoded = request.POST.get("query_encoded", None)
 
@@ -1949,7 +1954,9 @@ class EditUserSettingsView(MustBeStaffMixin, UpdateView):
 
 @superuser_required
 def email_ignore(request: HttpRequest) -> HttpResponse:
-    """Displays a tabular list of ignored emails to manage."""
+    """
+    以表格形式显示并管理被忽略的邮箱地址。
+    """
 
     ctx = {"ignore_list": IgnoreEmail.objects.prefetch_related("queues")}
     return render(request, "helpdesk/email_ignore_list.html", ctx)
@@ -1957,7 +1964,9 @@ def email_ignore(request: HttpRequest) -> HttpResponse:
 
 @superuser_required
 def email_ignore_add(request: HttpRequest) -> HttpResponse:
-    """Show a form to add an email to ignore list."""
+    """
+    显示表单，将邮箱地址添加到忽略列表。
+    """
 
     if request.method == "POST":
         form = EmailIgnoreForm(request.POST)
@@ -1973,7 +1982,9 @@ def email_ignore_add(request: HttpRequest) -> HttpResponse:
 
 @superuser_required
 def email_ignore_del(request: HttpRequest, item_id: int) -> HttpResponse:
-    """Remove an email from the ignore list."""
+    """
+    从忽略列表中移除一个邮箱地址。
+    """
 
     ignore = get_object_or_404(IgnoreEmail, id=item_id)
 
@@ -2134,18 +2145,15 @@ def ticket_resolves_del(request, ticket_id, dependency_id):
 
 @helpdesk_staff_member_required
 def attachment_preview(request, ticket_id, attachment_id):
-    """Render an attachment that holds HTML, with the markup neutralised.
+    """
+    预览包含 HTML 的附件，并使其中的不安全标记失效。
 
-    Attachments are otherwise linked straight into MEDIA_ROOT and served by the
-    web server, which picks the content type from the file extension. That is why
-    an inbound email's HTML body is stored as .txt: it makes the direct link
-    inert. This view is the only place that turns those bytes back into a
-    rendered document, so it is also the only place that has to be defended, and
-    it is defended three times over. See helpdesk.sanitize for what each layer
-    does and why sanitizing happens here rather than at upload time.
+    通常附件直接链接到 MEDIA_ROOT，由 Web 服务器根据扩展名决定内容类型。
+    因此，收到的邮件 HTML 正文保存为 .txt，使直接访问的链接不会执行 HTML。
+    本视图是唯一将这些字节重新渲染为文档的入口，因此在这里实施三层防护。
+    各层防护的作用，以及为何在预览时而非上传时清理内容，参见 helpdesk.sanitize。
 
-    Going through a view has a second benefit the raw media link never had: the
-    queue and ticket permission checks below actually run.
+    通过视图访问还有一个好处：会执行下方的队列和工单权限检查，原始媒体链接没有此检查。
     """
     ticket = get_object_or_404(Ticket, id=ticket_id)
     ticket_perm_check(request, ticket)
@@ -2157,8 +2165,8 @@ def attachment_preview(request, ticket_id, attachment_id):
         raise Http404("This attachment has no HTML rendering.")
 
     if not sanitizer_available():
-        # Fail closed. Serving the raw bytes as text/html here would hand the
-        # sender exactly the XSS this view exists to prevent.
+        # 防护组件不可用时拒绝预览；若在这里直接按 text/html 返回原始字节，
+        # 就会给邮件发送者留下本视图原本要防止的 XSS 攻击机会。
         return HttpResponse(
             "HTML previews are unavailable because the nh3 package is not "
             "installed. Download the attachment to read its source instead.",
@@ -2223,7 +2231,7 @@ def calc_average_nbr_days_until_ticket_resolved(Tickets):
 
 
 def calc_basic_ticket_stats(Tickets):
-    # all not closed tickets (open, reopened, resolved,) - independent of user
+    # 所有未关闭工单（待处理、重新打开、已解决），不区分用户
     all_open_tickets = Tickets.exclude(status=Ticket.CLOSED_STATUS)
     today = timezone.now()
 
@@ -2232,23 +2240,23 @@ def calc_basic_ticket_stats(Tickets):
     date_30_str = date_30.strftime(CUSTOMFIELD_DATE_FORMAT)
     date_60_str = date_60.strftime(CUSTOMFIELD_DATE_FORMAT)
 
-    # > 0 & <= 30
+    # 大于 0 天且不超过 30 天
     ota_le_30 = all_open_tickets.filter(created__gte=date_30_str)
     N_ota_le_30 = len(ota_le_30)
 
-    # >= 30 & <= 60
+    # 30 至 60 天的区间，具体边界以筛选表达式为准
     ota_le_60_ge_30 = all_open_tickets.filter(
         created__gte=date_60_str, created__lte=date_30_str
     )
     N_ota_le_60_ge_30 = len(ota_le_60_ge_30)
 
-    # >= 60
+    # 60 天以上区间，具体边界以筛选表达式为准
     ota_ge_60 = all_open_tickets.filter(created__lte=date_60_str)
     N_ota_ge_60 = len(ota_ge_60)
 
-    # (O)pen (T)icket (S)tats
+    # OTS：未关闭工单统计（Open Ticket Stats）
     ots = []
-    # label, number entries, color, sort_string
+    # 标签、记录数量、颜色、排序字符串
     ots.append(
         [
             "Tickets < 30 days",
@@ -2274,18 +2282,18 @@ def calc_basic_ticket_stats(Tickets):
         ]
     )
 
-    # all closed tickets - independent of user.
+    # 所有已关闭工单，不区分用户
     all_closed_tickets = Tickets.filter(status=Ticket.CLOSED_STATUS)
     average_nbr_days_until_ticket_closed = calc_average_nbr_days_until_ticket_resolved(
         all_closed_tickets
     )
-    # all closed tickets that were opened in the last 60 days.
+    # 最近 60 天内创建、目前已关闭的工单
     all_closed_last_60_days = all_closed_tickets.filter(created__gte=date_60_str)
     average_nbr_days_until_ticket_closed_last_60_days = (
         calc_average_nbr_days_until_ticket_resolved(all_closed_last_60_days)
     )
 
-    # put together basic stats
+    # 汇总基本统计数据
     basic_ticket_stats = {
         "average_nbr_days_until_ticket_closed": average_nbr_days_until_ticket_closed,
         "average_nbr_days_until_ticket_closed_last_60_days": average_nbr_days_until_ticket_closed_last_60_days,
@@ -2300,7 +2308,7 @@ def get_color_for_nbr_days(nbr_days):
         color_string = "green"
     elif nbr_days < 10:
         color_string = "orange"
-    else:  # more than 10 days
+    else:  # 超过 10 天
         color_string = "red"
 
     return color_string
@@ -2379,9 +2387,9 @@ def kanban_board(request):
     try:
         parsed = int(raw_weeks) if raw_weeks else None
         if parsed is None:
-            due_weeks = default_due_weeks  # no param → use default
+            due_weeks = default_due_weeks  # 未传参数时使用默认值
         elif parsed <= 0:
-            due_weeks = None  # explicit 0 → show all
+            due_weeks = None  # 明确传入 0 表示显示全部
         else:
             due_weeks = parsed
     except ValueError:
@@ -2441,9 +2449,9 @@ def kanban_update_ticket(request, ticket_id):
         return JsonResponse({"error": "POST required"}, status=405)
     ticket = get_object_or_404(Ticket, id=ticket_id)
     huser = HelpdeskUser(request.user)
-    # can_access_queue(), not get_queues(): the latter also returns queues that
-    # accept public submissions, which would let a status be written on a ticket
-    # this user cannot open.
+    # 使用 can_access_queue() 而不是 get_queues()：后者还返回
+    # 允许公开提交的队列，可能使用户修改自己无权查看的工单状态。
+    # 此处必须检查实际访问权限。
     if not huser.can_access_queue(ticket.queue):
         return JsonResponse({"error": "Permission denied"}, status=403)
     try:

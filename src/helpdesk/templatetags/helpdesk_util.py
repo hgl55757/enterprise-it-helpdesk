@@ -14,15 +14,17 @@ register = Library()
 
 @register.filter
 def get(value, arg, default=None):
-    """Call the dictionary get function"""
+    """
+    调用字典的 get 方法。
+    """
     return value.get(arg, default)
 
 
 @register.filter(expects_localtime=True)
 def datetime_string_format(value):
     """
-    :param value: String - Expected to be a datetime, date, or time in specific format
-    :return: String - reformatted to default datetime, date, or time string if received in one of the expected formats
+    :param value: 预期为指定格式的日期时间、日期或时间字符串。
+    :return: 若匹配已知格式，转换为默认日期时间、日期或时间格式字符串。
     """
     try:
         new_value = date_filter(
@@ -41,6 +43,6 @@ def datetime_string_format(value):
                     settings.TIME_FORMAT,
                 )
             except (TypeError, ValueError):
-                # If NoneType return empty string, else return original value
+                # 值为 None 时返回空字符串，否则返回原值。
                 new_value = "" if value is None else value
     return new_value

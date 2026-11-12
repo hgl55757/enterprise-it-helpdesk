@@ -1,11 +1,5 @@
 """
-The sanitized preview that gives staff back a readable rendering of an HTML
-email without serving the sender's markup from the helpdesk origin.
-
-What matters here is that all three layers described in helpdesk.sanitize are
-actually present on the response, not just the sanitizer: the first one is a
-blocklist race we should expect to lose eventually, the other two are what make
-losing it survivable.
+测试安全清理后的 HTML 邮件预览：工作人员能阅读格式化内容，同时不以服务台来源执行发件人标记。必须验证 sanitize 中的三层防护都出现在响应上；不能只依赖可能被绕过的清理器，还要验证 CSP 与 sandbox。
 """
 
 import logging
@@ -66,8 +60,9 @@ class HTMLPreviewTestCase(TestCase):
         )
 
     def test_stored_file_stays_inert_while_mime_type_records_the_truth(self):
-        """The extension governs what the web server serves, the mime_type only
-        records what the bytes are and drives the preview."""
+        """
+        扩展名决定 Web 服务器如何提供文件；mime_type 仅记录实际内容并驱动预览。
+        """
         self.assertTrue(self.attachment.file.name.endswith(".txt"))
         self.assertEqual(self.attachment.mime_type, "text/html")
 
@@ -81,8 +76,9 @@ class HTMLPreviewTestCase(TestCase):
         self.assertNotIn("<iframe", body.lower())
 
     def test_preview_keeps_the_message_readable(self):
-        """The whole point of the feature: a non-technical reader still gets
-        their formatted email."""
+        """
+        验证功能目标：非技术用户仍能阅读格式化邮件。
+        """
         body = self.client.get(self.preview_url()).content.decode("utf-8")
         self.assertIn("Dear customer", body)
         self.assertIn("42 EUR", body)
@@ -91,8 +87,9 @@ class HTMLPreviewTestCase(TestCase):
         self.assertIn("https://example.com/ok", body)
 
     def test_preview_is_sandboxed_and_locked_down(self):
-        """Sanitizing is the layer most likely to fail, so assert the two that
-        hold even when it does."""
+        """
+        清理器最可能出现遗漏，因此同时断言不依赖清理器的另外两层防护。
+        """
         response = self.client.get(self.preview_url())
         csp = response["Content-Security-Policy"]
         self.assertIn("default-src 'none'", csp)
@@ -103,8 +100,7 @@ class HTMLPreviewTestCase(TestCase):
 
     @override_settings(HELPDESK_HTML_PREVIEW_ALLOW_REMOTE_IMAGES=True)
     def test_remote_images_can_be_opted_into(self):
-        # The setting is read at import time by helpdesk.settings, so reload the
-        # module the way the project's other settings tests do.
+        # 配置在导入 helpdesk.settings 时读取，因此参照其他配置测试重新加载模块。
         from importlib import reload
 
         from helpdesk import sanitize
@@ -130,11 +126,8 @@ class HTMLPreviewTestCase(TestCase):
         self.assertNotEqual(response.status_code, 200)
 
     def test_preview_enforces_queue_permissions(self):
-        """Going through a view is what makes this check possible at all: the
-        raw media link never had one.
-
-        Only meaningful with per-queue permissions turned on, since by default
-        any staff member has full access to every queue.
+        """
+        通过视图才能检查权限，原始媒体链接没有此保护。测试仅在按队列授权开启时有意义，因为默认工作人员可访问全部队列。
         """
         from helpdesk import settings as helpdesk_settings
 

@@ -19,9 +19,9 @@ packages = [
 ]
 dependencies = [
     "django>=5.2",
-    # Kept as a hard dependency on purpose: it activates automatically when listed
-    # in INSTALLED_APPS, as docs/install.rst suggests, so a copy that follows our
-    # own instructions would refuse to start without it.
+    # 有意保留为必装依赖：按文档放入 INSTALLED_APPS 后会自动启用，
+    # 参见 docs/install.rst，若不安装，
+    # 照文档配置的项目将无法启动。
     "django-cleanup",
     "email-reply-parser",
     "markdown",
@@ -60,20 +60,20 @@ classifiers = [
 teams = [
     "pinax_teams",
 ]
-# Poll mailboxes with a periodic celery task instead of cron. See
-# docs/configuration.rst. django-celery-beat is what actually schedules it, and
-# was previously left to the operator to work out.
+# 用周期性 Celery 任务替代 cron 轮询邮箱，参见
+# docs/configuration.rst；实际调度依赖 django-celery-beat，
+# 此前需要部署者自行判断并安装该依赖。
 celery = [
     "celery",
     "django-celery-beat",
 ]
-# Check incoming ticket submissions against Akismet. See docs/spam.rst.
-# helpdesk.lib.text_is_spam already degrades to "not spam" when this is absent.
+# 使用 Akismet 检查工单提交是否为垃圾内容，参见 docs/spam.rst。
+# 未安装时，helpdesk.lib.text_is_spam 已会回退为“非垃圾内容”。
 spam = [
     "akismet",
 ]
-# Everything above, for anyone who wants what earlier releases installed by
-# default.
+# 包含上方所有可选功能，供希望恢复旧版默认安装内容的用户使用。
+# 这些依赖在较早版本中默认安装。
 all = [
     "django-helpdesk[celery,spam,teams]",
 ]
@@ -155,7 +155,7 @@ source = ["src/helpdesk"]
 dynamic_context = "test_function"
 omit = [
     "*/helpdesk/migrations/*",
-    # omit single files
+    # 排除单个文件。
     # "main/asgi.py",
 ]
 
@@ -164,14 +164,14 @@ ignore_errors = true
 show_missing = true
 skip_covered = false
 exclude_lines = [
-    # Have to re-enable the standard pragma
+    # 重新启用标准覆盖率排除指令。
     "pragma: no cover",
 
-    # Don't complain if tests don't hit defensive assertion code:
+    # 测试未覆盖防御性断言时不报覆盖率问题。
     "raise AssertionError",
     "raise NotImplementedError",
 
-    # Don't complain if non-runnable code isn't run:
+    # 不可运行的代码未执行时不报覆盖率问题。
     "if 0:",
     "if __name__ == .__main__.:",
     "if __name__==.__main__.:",

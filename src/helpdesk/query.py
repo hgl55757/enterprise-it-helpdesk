@@ -15,14 +15,14 @@ from .models import FollowUp, Ticket
 
 def query_to_base64(query):
     """
-    Converts a query dict object to a base64-encoded bytes object.
+    将查询参数字典转换为 Base64 编码的字节对象。
     """
     return b64encode(json.dumps(query).encode("UTF-8")).decode("ascii")
 
 
 def query_from_base64(b64data):
     """
-    Converts base64-encoded bytes object back to a query dict object.
+    将 Base64 编码的字节对象还原为查询参数字典。
     """
     query = {"search_string": ""}
     query.update(json.loads(b64decode(b64data).decode("utf-8")))
@@ -69,7 +69,7 @@ DATATABLES_ORDER_COLUMN_CHOICES = Choices(
     ("7", "assigned_to"),
     ("8", "submitter_email"),
     ("9", "last_followup"),
-    # ('10', 'time_spent'),
+    # 保留的排序列映射示例：('10', 'time_spent')。
     ("11", "kbitem"),
 )
 
@@ -77,14 +77,7 @@ DATATABLES_ORDER_COLUMN_CHOICES = Choices(
 DATATABLES_COLUMN_NUM_LOOKUP = {v: k for k, v in DATATABLES_ORDER_COLUMN_CHOICES}
 
 
-# Keys the ticket-list UI actually produces (see filter_in_params /
-# filter_null_params in views/staff.py:ticket_list and the date filter
-# in templates/helpdesk/filters/date.html). `filtering` / `filtering_null`
-# come from a client-controlled, base64-encoded payload and are passed
-# straight into Q(**...), so any key not on this list must be rejected
-# before it reaches the ORM: an unvalidated key lets a filter traverse
-# arbitrary FK/reverse-FK relations (e.g. assigned_to__password), turning
-# `recordsFiltered` into a boolean oracle over unrelated tables.
+# 只允许工单列表界面实际生成的筛选键，参见 staff.py 的 filter_in_params、filter_null_params 及 filters/date.html。客户端可控制 Base64 载荷中的 filtering/filtering_null，它们会传入 Q(**...)，必须在到达 ORM 前拒绝未知键。否则可跨越 assigned_to__password 等任意关联，用 recordsFiltered 的变化探测无关数据。
 ALLOWED_FILTER_FIELDS = {
     "queue__id__in",
     "queue__id__isnull",
@@ -110,18 +103,14 @@ def _validate_filter_keys(filters):
 
 
 def _validate_sorting(sorting):
-    # Same allowlist already used by get_datatables_context() to resolve
-    # column numbers, reused here so timeline_ticket_list (and any other
-    # caller of __run__) can't order_by() an arbitrary relation path.
+    # 复用 get_datatables_context() 的排序列允许列表，使 timeline_ticket_list 等 __run__ 调用者不能按任意关联路径排序。
     if sorting not in DATATABLES_COLUMN_NUM_LOOKUP:
         raise SuspiciousOperation(f"Disallowed sort field: {sorting}")
 
 
 def last_followup_subquery():
     """
-    The most recent FollowUp date per ticket, so that the queryset can be
-    annotated before ordering by ``last_followup`` (which is not a real model
-    field, see __run__).
+    获取每张工单最近的 FollowUp 日期，以便在按 last_followup 排序前添加查询注解；该名称不是真实模型字段，参见 __run__。
     """
     return Subquery(
         FollowUp.objects.order_by()
@@ -162,18 +151,8 @@ class __Query__:
 
     def __run__(self, queryset):
         """
-        Apply a dict-based set of value_filters & parameters to a queryset.
-
-        queryset is a Django queryset, eg MyModel.objects.all() or
-            MyModel.objects.filter(user=request.user)
-
-        params is a dictionary that contains the following:
-           filtering: A dict of Django ORM value_filters, eg:
-            {'user__id__in': [1, 3, 103], 'title__contains': 'foo'}
-
-        search_string: A freetext search string
-
-        sorting: The name of the column to sort by
+        将字典形式的筛选参数应用于 Django 查询集，例如 MyModel.objects.all() 或 filter(user=request.user)。
+        params 包含：filtering（ORM 筛选字典，如 {'user__id__in': [1, 3, 103], 'title__contains': 'foo'}）、search_string（自由文本）、sorting（排序列名）。
         """
         q_args = []
         value_filters = self.params.get("filtering", {})
@@ -181,34 +160,29 @@ class __Query__:
         _validate_filter_keys(value_filters)
         _validate_filter_keys(null_filters)
         if null_filters and value_filters:
-            # Check if any of the value value_filters are for the same field as the
-            # ISNULL filter so that an OR filter can be set up
+            # 检查普通值筛选是否与 ISNULL 筛选针对同一字段，以构建 OR 条件。
             matched_null_keys = []
             for null_key in null_filters:
-                field_path = null_key[:-8]  # Chop off the "__isnull"
+                field_path = null_key[:-8]  # 移除 __isnull 后缀。
                 matched_key = None
                 for val_key in value_filters:
                     if val_key.startswith(field_path):
                         matched_key = val_key
                         break
                 if matched_key:
-                    # Remove the matching filters into a Q param
+                    # 将匹配的筛选条件移入 Q 对象。
                     matched_null_keys.append(null_key)
-                    # Create an OR query for the selected value(s) OR if the field is NULL
+                    # 构建“字段值属于选中项，或者字段为 NULL”的 OR 查询。
                     v = {}
                     v[val_key] = value_filters[val_key]
                     n = {}
                     n[null_key] = null_filters[null_key]
                     q_args.append(Q(**v) | Q(**n))
                     del value_filters[matched_key]
-            # Now remove the matched null keys
+            # 移除已经匹配处理的空值筛选键。
             for null_key in matched_null_keys:
                 del null_filters[null_key]
-        # Applied here as well as in get(), so that a HELPDESK_QUERY_CLASS
-        # overriding get() to supply a different base queryset keeps the
-        # boundary. A subclass can override this method too, so this is a
-        # narrower surface rather than a guarantee. As a Q on the same query,
-        # rather than a join against a list of queues.
+        # 除 get() 外也在此应用权限范围，避免自定义 HELPDESK_QUERY_CLASS 覆盖 get() 后丢失边界；子类仍可覆盖本方法，因此不是绝对保证。使用同一查询中的 Q 条件，而非连接队列列表。
         queryset = queryset.filter(self.huser.accessible_tickets_q())
         queryset = queryset.filter(
             *q_args,
@@ -221,28 +195,20 @@ class __Query__:
             if sortreverse:
                 sorting = f"-{sorting}"
             if sorting.lstrip("-") == "last_followup":
-                # last_followup is an annotation, not a model field, so it must
-                # be attached to the queryset before order_by() can use it.
+                # last_followup 是查询注解而非模型字段，必须先添加到查询集才能用于排序。
                 queryset = queryset.annotate(last_followup=last_followup_subquery())
             queryset = queryset.order_by(sorting)
         # https://stackoverflow.com/questions/30487056/django-queryset-contains-duplicate-entries
         return queryset.distinct()
 
     def get(self):
-        # __run__() applies the boundary itself; this is the select_related()
-        # that the list views want, not the authorization step.
+        # __run__() 自身实施权限边界；此处配置 select_related()，
+        # 这是列表视图所需的筛选，不是权限校验步骤。
         return self.__run__(Ticket.objects.select_related())
 
     def get_datatables_context(self, *, column_lookup=None, **kwargs):
         """
-        This function takes in a list of ticket objects from the views and throws it
-        to the datatables on ticket_list.html. If a search string was entered, this
-        function filters existing dataset on search string and returns a filtered
-        filtered list. The `draw`, `length` etc parameters are for datatables to
-        display meta data on the table contents. The returning queryset is passed
-        to a Serializer called DatatablesTicketSerializer in serializers.py.
-        Optionally, one can pass a dictionary in to override the default column
-        mapping for sorting
+        接收视图传来的工单查询集，为 ticket_list.html 的 DataTables 提供数据。存在搜索字符串时筛选数据。draw、length 等是表格分页和展示元数据，结果传给 serializers.py 中的 DatatablesTicketSerializer。可传入字典覆盖默认排序列映射。
         """
         objects = self.get()
         draw = int(kwargs.get("draw", [0])[0])
@@ -264,21 +230,16 @@ class __Query__:
         order = kwargs.get("order[0][dir]", [default_order])[0]
 
         order_column = column_lookup[order_column]
-        # django orm '-' -> desc
+        # Django ORM 使用前缀 - 表示降序。
         if order == "desc":
             order_column = "-" + order_column
 
-        # The serializer (DatatablesTicketSerializer.get_last_followup) accesses
-        # obj.last_followup, so the annotation must always be present regardless
-        # of sorting. When sorting == "last_followup", __run__ already annotated
-        # it; Django silently overrides with the same expression, so correctness
-        # is preserved. The minor perf cost (one extra subquery in the SQL plan)
-        # is acceptable given the serializer requirement.
+        # 序列化器会访问 obj.last_followup，因此无论如何排序都必须添加此注解。按该字段排序时 __run__ 已添加，同表达式覆盖不影响正确性；增加少量子查询计划开销，以满足序列化要求。
         queryset = objects.annotate(last_followup=last_followup_subquery())
 
         total = queryset.count()
 
-        if search_value:  # Dead code currently
+        if search_value:  # 当前未使用的代码。
             queryset = queryset.filter(get_search_filter_args(search_value))
 
         count = queryset.count()

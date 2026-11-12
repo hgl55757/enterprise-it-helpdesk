@@ -12,11 +12,7 @@ from django.urls import resolve, reverse
 
 class PasswordResetTests(TestCase):
     """
-    We use django's default auth views for password reset on custom endpoints
-    using our own templates.
-
-    So we don't have to test django's functionality here. We simply test the
-    liveliness of our endpoints as a safety measure.
+    密码重置使用 Django 内置认证视图、自定义地址及模板；不重复测试 Django 内部行为，只检查各入口可正常响应。
     """
 
     @classmethod
@@ -24,7 +20,7 @@ class PasswordResetTests(TestCase):
         cls.uidb64 = "Nw"
         cls.token = "dew379-945dc641ba5ed9703cc3f35a557be9f7"
 
-    # Password Reset
+    # 密码重置入口。
     def test_password_reset_url_resolves_correct_view(self):
         match = resolve(reverse("helpdesk:password_reset"))
 
@@ -38,7 +34,7 @@ class PasswordResetTests(TestCase):
         self.assertEqual(r.status_code, HTTPStatus.OK)
         self.assertTemplateUsed(r, "helpdesk/registration/password_reset_form.html")
 
-    # Password Reset Done
+    # 密码重置邮件发送完成页。
     def test_password_reset_done_url_resolves_correct_view(self):
         match = resolve(reverse("helpdesk:password_reset_done"))
 
@@ -52,7 +48,7 @@ class PasswordResetTests(TestCase):
         self.assertEqual(r.status_code, HTTPStatus.OK)
         self.assertTemplateUsed(r, "helpdesk/registration/password_reset_done.html")
 
-    # Password Reset Confirm
+    # 密码重置确认页。
     def test_password_reset_confirm_url_resolves_correct_view(self):
         match = resolve(
             reverse("helpdesk:password_reset_confirm", args=[self.uidb64, self.token])
@@ -69,7 +65,7 @@ class PasswordResetTests(TestCase):
         self.assertEqual(r.status_code, HTTPStatus.OK)
         self.assertTemplateUsed(r, "helpdesk/registration/password_reset_confirm.html")
 
-    # Password Reset Complete
+    # 密码重置完成页。
     def test_password_reset_complete_url_resolves_correct_view(self):
         match = resolve(reverse("helpdesk:password_reset_complete"))
 

@@ -1,7 +1,7 @@
 {% load i18n %}
 
 {% if debug %}
-  {# Debug modal button #}
+  {# 调试弹窗按钮。 #}
   <button type="button" class="btn btn-link" data-bs-toggle="modal" data-bs-target="#debugModal">
     {{ sql_queries|length }} Quer{{ sql_queries|pluralize:"y,ies" }}
   </button>

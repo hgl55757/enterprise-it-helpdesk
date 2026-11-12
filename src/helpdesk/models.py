@@ -1,10 +1,9 @@
 """
-django-helpdesk - A Django powered ticket tracker for small enterprise.
+django-helpdesk：基于 Django、面向小型企业的工单跟踪系统。
 
 (c) Copyright 2008 Jutda. All Rights Reserved. See LICENSE for details.
 
-models.py - Model (and hence database) definitions. This is the core of the
-            helpdesk structure.
+models.py：定义数据模型及其对应的数据库结构，是 helpdesk 的核心。
 """
 
 from __future__ import annotations
@@ -55,27 +54,26 @@ class EscapeHtml(Extension):
 
 def get_markdown(text):
     """
-    This algorithm will check for illegal schemes used in markdown clickable links
-    and remove the scheme. It does an iterative retry until no replacements done to
-    account for embedded schemes in the replacement text.
-    It will then do markdown processing to ensure safe markdown and return the safe string.
+    检查 Markdown 可点击链接中的非法协议，并移除协议部分。
+    反复检查，直到不再发生替换，以处理替换后文本中仍嵌套非法协议的情况。
+    随后将 Markdown 转换为 HTML，清理不安全内容，并返回可用于模板渲染的安全字符串。
     """
     if not text:
         return ""
 
-    # Search for markdown that creates a clickable link and remove the undesirable ones
+    # 查找 Markdown 可点击链接，移除不允许的协议
     pattern = re.compile(r"(\[[\s\S]*?\])\(([\w]*?):([\s\S]*?)\)", flags=re.MULTILINE)
     rerun_scheme_check = (
-        True  # Used to decide if a re-check should be done after last pass
+        True  # 标记本轮替换后是否需要再次检查
     )
     while rerun_scheme_check:
         has_illegal_scheme = False
         for m in re.finditer(pattern, text):
-            # check if scheme is allowed
+            # 检查协议是否在允许列表中
             if m.group(2).lower() in helpdesk_settings.ALLOWED_URL_SCHEMES:
-                # Considered safe so don't change it.
+                # 协议安全，保留原链接
                 continue
-            # Remove the scheme and leave the rest
+            # 移除协议部分，保留其余内容
             text = text.replace(m.group(0), f"{m.group(1)}({m.group(3)})")
             has_illegal_scheme = True
         rerun_scheme_check = has_illegal_scheme
@@ -87,18 +85,15 @@ def get_markdown(text):
             "markdown.extensions.fenced_code",
         ],
     )
-    # The loop above only covers inline links; the output check covers all.
+    # 上面的循环只处理内联链接；输出清理会覆盖所有生成的 HTML
     return mark_safe(sanitize_markdown_html(rendered))
 
 
 class Queue(models.Model):
     """
-    A queue is a collection of tickets into what would generally be business
-    areas or departments.
+    队列是一组工单的集合，通常按业务领域或部门划分。
 
-    For example, a company may have a queue for each Product they provide, or
-    a queue for each of Accounts, Pre-Sales, and Support.
-
+    例如，公司可以为每种产品建立队列，也可以分别为财务、售前和技术支持建立队列。
     """
 
     title = models.CharField(
@@ -291,7 +286,7 @@ class Queue(models.Model):
 
     permission_name = models.CharField(
         _("Django auth permission name"),
-        max_length=72,  # based on prepare_permission_name() prepending chars to slug
+        max_length=72,  # 为 prepare_permission_name() 在 slug 前添加的字符预留长度
         blank=True,
         null=True,
         editable=False,
@@ -310,7 +305,7 @@ class Queue(models.Model):
         blank=True,
         null=True,
         editable=False,
-        # This is updated by management/commands/get_mail.py.
+        # 此字段由 management/commands/get_mail.py 更新
     )
 
     socks_proxy_type = models.CharField(
@@ -393,17 +388,16 @@ class Queue(models.Model):
 
     def _from_address(self):
         """
-        Short property to provide a sender address in SMTP format,
-        eg 'Name <email>'. We do this so we can put a simple error message
-        in the sender name field, so hopefully the admin can see and fix it.
+        提供 SMTP 格式的发件人地址，例如 'Name <email>'。
+        必要时可将简短错误信息放入发件人名称，便于管理员发现并修复。
         """
         if not self.email_address:
-            # must check if given in format "Foo <foo@example.com>"
+            # 检查是否已经采用 "Foo <foo@example.com>" 格式
             default_email = re.match(
                 ".*<(?P<email>.*@*.)>", settings.DEFAULT_FROM_EMAIL
             )
             if default_email is not None:
-                # already in the right format, so just include it here
+                # 已采用正确格式，直接使用
                 return f"NO QUEUE EMAIL ADDRESS DEFINED {settings.DEFAULT_FROM_EMAIL}"
             else:
                 return f"NO QUEUE EMAIL ADDRESS DEFINED <{settings.DEFAULT_FROM_EMAIL}>"
@@ -414,8 +408,8 @@ class Queue(models.Model):
 
     @property
     def time_spent(self):
-        """Return back total time spent on the ticket. This is calculated value
-        based on total sum from all FollowUps
+        """
+        汇总队列内各工单处理记录的耗时，返回计算得到的总耗时。
         """
         res = FollowUp.objects.filter(ticket__queue=self).aggregate(
             models.Sum("time_spent")
@@ -427,10 +421,11 @@ class Queue(models.Model):
         return format_time_spent(self.time_spent)
 
     def prepare_permission_name(self):
-        """Prepare internally the codename for the permission and store it in permission_name.
-        :return: The codename that can be used to create a new Permission object.
         """
-        # Prepare the permission associated to this Queue
+        生成权限代号，并保存到 permission_name 中。
+        :return: 可用于创建 Permission 对象的权限代号。
+        """
+        # 准备与此队列关联的权限
         basename = f"queue_access_{self.slug}"
         self.permission_name = f"helpdesk.{basename}"
         return basename
@@ -459,8 +454,8 @@ class Queue(models.Model):
                 self.email_box_port = 110
 
         if not self.id:
-            # Prepare the permission codename and the permission
-            # (even if they are not needed with the current configuration)
+            # 准备权限代号及权限对象
+            # 即使当前配置暂时不需要这些权限，也进行准备
             basename = self.prepare_permission_name()
 
             Permission.objects.create(
@@ -475,7 +470,7 @@ class Queue(models.Model):
         permission_name = self.permission_name
         super().delete(*args, **kwargs)
 
-        # once the Queue is safely deleted, remove the permission (if exists)
+        # 队列成功删除后，删除对应权限（如果存在）
         if permission_name:
             try:
                 p = Permission.objects.get(codename=permission_name[9:])
@@ -490,19 +485,13 @@ def mk_secret():
 
 class Ticket(models.Model):
     """
-    To allow a ticket to be entered as quickly as possible, only the
-    bare minimum fields are required. These basically allow us to
-    sort and manage the ticket. The user can always go back and
-    enter more information later.
+    为便于快速创建工单，只要求填写用于分类和管理的最少必要字段。
+    用户之后可以返回并补充其他信息。
 
-    A good example of this is when a customer is on the phone, and
-    you want to give them a ticket ID as quickly as possible. You can
-    enter some basic info, save the ticket, give the customer the ID
-    and get off the phone, then add in further detail at a later time
-    (once the customer is not on the line).
+    例如，客户打电话时，可以先填写基本信息并保存工单，尽快将工单编号告知客户；
+    通话结束后，再补充详细内容。
 
-    Note that assigned_to is optional - unassigned tickets are displayed on
-    the dashboard to prompt users to take ownership of them.
+    assigned_to 是可选字段。未分配的工单会显示在仪表盘上，提醒工作人员主动接单。
     """
 
     OPEN_STATUS = helpdesk_settings.OPEN_STATUS
@@ -650,8 +639,8 @@ class Ticket(models.Model):
 
     @property
     def time_spent(self):
-        """Return back total time spent on the ticket. This is calculated value
-        based on total sum from all FollowUps
+        """
+        汇总该工单所有 FollowUp 的耗时，返回计算得到的总耗时。
         """
         res = FollowUp.objects.filter(ticket=self).aggregate(models.Sum("time_spent"))
         return res.get("time_spent__sum", datetime.timedelta(0))
@@ -662,30 +651,20 @@ class Ticket(models.Model):
 
     def send(self, roles, dont_send_to=None, sent_to=None, **kwargs):
         """
-        Send notifications to everyone interested in this ticket.
+        向需要关注此工单的收件人发送通知。
 
-        The roles argument is a dictionary mapping from roles to (template, context) pairs.
-        If a role is not present in the dictionary, users of that type will not receive the notification.
+        roles 是字典，将角色映射到 (模板, 上下文) 二元组。
+        未出现在字典中的角色不会收到本次通知。
+        支持的角色有 submitter、new_ticket_cc、ticket_cc 和 assigned_to。
 
-        The following roles exist:
-
-          - 'submitter'
-          - 'new_ticket_cc'
-          - 'ticket_cc'
-          - 'assigned_to'
-
-        Here is an example roles dictionary:
-
+        示例：
         {
             'submitter': (template_name, context),
             'assigned_to': (template_name2, context),
         }
 
-        **kwargs are passed to send_templated_mail defined in templated_email.py
-
-        returns the group of email addresses that won't be mailed to again, which is
-        the addresses delivered to and dont_send_to and the queue address.
-
+        **kwargs 会传给 templated_email.py 中的 send_templated_mail。
+        返回不应重复发送的邮箱地址集合，包含已发送地址、dont_send_to 及队列邮箱。
         """
         recipients = set()
 
@@ -720,8 +699,7 @@ class Ticket(models.Model):
 
     def get_notification_recipients(self, user=None):
         """
-        Used to create the informational list of recipients before you send a public
-        follow up
+        在发送公开处理记录之前，生成用于提示用户的收件人列表。
         """
         recipients = set()
         exclude = {self.queue.email_address}
@@ -752,8 +730,9 @@ class Ticket(models.Model):
 
     @property
     def get_assigned_to(self) -> str:
-        """Show the full name or username of the staff working on this ticket
-        else just say 'Unassigned'."""
+        """
+        显示工单处理人的全名或用户名；未分配时显示“未分配”。
+        """
 
         taker = self.assigned_to
 
@@ -764,43 +743,51 @@ class Ticket(models.Model):
 
     @property
     def ticket(self) -> str:
-        """A user-friendly ticket ID, which is a combination of ticket ID
-        and queue slug. This is generally used in e-mail subjects."""
+        """
+        生成便于阅读的工单编号，由队列 slug 和工单 ID 组成，通常用于邮件主题。
+        """
 
         return f"[{self.ticket_for_url}]"
 
     @property
     def ticket_for_url(self) -> str:
-        """A URL-friendly ticket ID, used in links."""
+        """
+        生成适合放入 URL 的工单编号，用于链接。
+        """
         return f"{self.queue.slug}-{self.id}"
 
     @property
     def get_priority_css_class(self) -> str:
         """
-        Return the bootstrap class corresponding to the priority.
+        返回优先级对应的 Bootstrap 样式类。
 
-        Kept for backwards compatibility: feeds the row_class API field and
-        several non-DataTables templates. Note these are bare badge classes
-        (e.g. "success") which are inert on <tr> elements in Bootstrap 5;
-        see get_priority_badge_class for the badge rendering.
+        为兼容旧代码而保留，供 API 的 row_class 字段及部分非 DataTables 模板使用。
+        注意：此处返回的是不带前缀的徽章类（如 success），在 Bootstrap 5 的 <tr> 上不生效。
+        徽章渲染请参见 get_priority_badge_class。
         """
         CSS_MAP = {1: "danger", 2: "warning", 5: "success"}
         return CSS_MAP.get(self.priority, "")
 
     @property
     def get_status_badge_class(self) -> str:
-        """Return the bootstrap class for the status badge, from the setting."""
+        """
+        从配置中获取工单状态徽章对应的 Bootstrap 样式类。
+        """
 
         return self.STATUS_CSS_CLASSES.get(self.status, "")
 
     @property
     def get_priority_badge_class(self) -> str:
-        """Return the bootstrap class for the priority badge, from the setting."""
+        """
+        从配置中获取优先级徽章对应的 Bootstrap 样式类。
+        """
         return self.PRIORITY_CSS_CLASSES.get(self.priority, "")
 
     @property
     def get_status(self) -> str:
-        """Displays the ticket status, with an "On Hold" message if needed."""
+        """
+        显示工单状态；需要时附加“挂起”提示。
+        """
 
         held_msg, dep_msg = _("On Hold"), _("Open dependencies")
         status = self.get_status_display()
@@ -815,18 +802,18 @@ class Ticket(models.Model):
 
     def _get_allowed_status_flow(self):
         """
-        Returns the list of allowed ticket status modifications for current state.
+        返回当前状态允许切换到的工单状态列表。
         """
         status_id_list = self.STATUS_CHOICES_FLOW.get(self.status, ())
         if status_id_list:
-            # keep defined statuses in order and add labels for display
+            # 保持配置中的状态顺序，并添加用于展示的标签
             status_dict = dict(helpdesk_settings.TICKET_STATUS_CHOICES)
             new_statuses = [
                 (status_id, status_dict.get(status_id, _("No label")))
                 for status_id in status_id_list
             ]
         else:
-            # defaults to all choices if status was not mapped
+            # 若当前状态没有对应映射，则默认允许所有状态选项
             new_statuses = helpdesk_settings.TICKET_STATUS_CHOICES
         return new_statuses
 
@@ -835,8 +822,7 @@ class Ticket(models.Model):
     @property
     def ticket_url(self) -> str:
         """
-        Returns a publicly-viewable URL for this ticket, used when giving
-        a URL to the submitter of a ticket.
+        返回此工单的公开查看链接，用于提供给工单提交人。
         """
         base_url = build_base_url()
         path = reverse_lazy("helpdesk:public_view")
@@ -845,7 +831,9 @@ class Ticket(models.Model):
 
     @property
     def staff_url(self) -> str:
-        """The absolute url of a ticket with a fully qualified domain."""
+        """
+        返回包含完整域名的工单绝对 URL。
+        """
 
         base_url = build_base_url()
         path = self.get_absolute_url()
@@ -854,7 +842,9 @@ class Ticket(models.Model):
 
     @property
     def can_be_resolved(self) -> bool:
-        """If all dependencies (if any) on a ticket are resolved then True otherwise False."""
+        """
+        若所有依赖工单均已解决（或没有依赖），返回 True；否则返回 False。
+        """
 
         qs = TicketDependency.objects.filter(ticket=self)
         unresolved_deps = qs.filter(depends_on__status__in=Ticket.OPEN_STATUSES)
@@ -866,12 +856,11 @@ class Ticket(models.Model):
     @staticmethod
     def queue_and_id_from_query(query) -> tuple[str, str]:
         """
-        Apply the opposite logic here compared to `ticket_for_url`
-        Ensure that queues with '-' in them will work
+        执行与 ticket_for_url 相反的解析，正确处理 slug 中包含连字符的队列。
 
-        Ex:
+        例如：
             "pay-1" -> ("pay", "1")
-            "1-ord-99-72 -> ("1-ord-99", "72")
+            "1-ord-99-72" -> ("1-ord-99", "72")
         """
 
         *parts, ticket_id = query.split("-")
@@ -891,9 +880,9 @@ class Ticket(models.Model):
         ticketcc: TicketCC | None = None,
     ) -> TicketCC | None:
         """
-        Check that given email/user_email/ticketcc_email is not already present on the ticket
-        (submitter email, assigned to, or in ticket CCs) and add it to a new ticket CC,
-        or move the given one.
+        检查给定的 email、user_email 或 ticketcc_email 是否已经关联到工单
+        （提交人邮箱、处理人邮箱或抄送列表）。
+        若未重复，则新增工单抄送记录，或将传入的抄送记录移到当前工单。
         """
 
         new_email = (
@@ -904,13 +893,13 @@ class Ticket(models.Model):
                 "You must provide at least one parameter to get the email from",
             )
 
-        # Prepare all emails already into the ticket
+        # 收集已关联到此工单的所有邮箱地址
         ticket_emails = [x.display for x in self.ticketcc_set.all()] + [
             self.submitter_email,
             getattr(self.assigned_to, "email", None),
         ]
 
-        # Check that email is not already part of the ticket
+        # 检查该邮箱是否尚未关联到工单
         if new_email in ticket_emails:
             return
 
@@ -925,7 +914,9 @@ class Ticket(models.Model):
         return ticketcc
 
     def public_custom_field_values(self):
-        """Custom field values that may be shown to the submitter."""
+        """
+        返回允许向工单提交人展示的自定义字段值。
+        """
         return self.ticketcustomfieldvalue_set.filter(
             field__staff_only=False
         ).select_related("field")
@@ -961,15 +952,13 @@ class FollowUpManager(models.Manager):
 
 class FollowUp(models.Model):
     """
-    A FollowUp is a comment and/or change to a ticket. We keep a simple
-    title, the comment entered by the user, and the new status of a ticket
-    to enable easy flagging of details on the view-ticket page.
+    FollowUp 表示一次工单评论和／或变更。
+    它保存简短标题、用户评论和本次记录的新状态，便于在工单详情页展示。
+    标题会在保存时根据用户执行的操作自动生成。
 
-    The title is automatically generated at save-time, based on what action
-    the user took.
-
-    Tickets that aren't public are never shown to or e-mailed to the submitter,
-    although all staff can see them.
+    设计上，非公开的处理记录不向提交人展示，也不通过邮件发送给提交人，工作人员可见。
+    注意：这是处理记录本身的可见性规则；若评论被复制到 Ticket.resolution，
+    仍需单独检查解决方案的展示与通知逻辑，不能仅依赖 public 标记防止泄露。
     """
 
     ticket = models.ForeignKey(
@@ -1068,24 +1057,22 @@ class FollowUp(models.Model):
     def get_markdown(self):
         return get_markdown(self.comment)
 
-    #: A private follow-up: an internal note only staff can see.
+    #: 私有处理记录：仅工作人员可见的内部备注。
     DIRECTION_INTERNAL = "internal"
-    #: A public follow-up written by staff, so it goes out to the submitter.
+    #: 工作人员发出的公开处理记录，面向提交人。
     DIRECTION_OUTBOUND = "outbound"
-    #: A public follow-up that came in from the submitter.
+    #: 来自提交人的公开处理记录。
     DIRECTION_INBOUND = "inbound"
 
     @property
     def is_from_submitter(self):
-        """Whether this follow-up was written outside the helpdesk.
+        """
+        判断这条处理记录是否来自服务台外部的提交人。
 
-        A follow-up that arrived by e-mail carries the submitter's message ID.
-        Otherwise we go by the author: a non-staff user is treated as the
-        submitter, and a staff user or no user at all is not. This
-        misclassifies one case: the public ticket view does not currently
-        record a user for anonymous submissions, so those follow-ups end up
-        with no user and are indistinguishable from ones generated by the
-        helpdesk itself -- reported here as not from the submitter.
+        通过邮件收到的记录带有提交人的消息 ID。
+        否则根据作者判断：非工作人员视为提交人，工作人员或无作者的记录不视为提交人。
+        此规则有一个已知例外：公开工单页面目前不会为匿名提交记录用户，
+        因此这类记录的作者为空，无法与服务台自动生成的记录区分，会被判定为非提交人来源。
         """
         from helpdesk.decorators import is_helpdesk_staff
 
@@ -1097,10 +1084,9 @@ class FollowUp(models.Model):
 
     @property
     def direction(self):
-        """Which way this follow-up traveled, for display purposes.
-
-        Private follow-ups stay inside the helpdesk, so they are always
-        ``DIRECTION_INTERNAL`` regardless of who wrote them.
+        """
+        返回处理记录的流向，用于界面展示。
+        私有记录只在服务台内部流转，无论作者是谁，均返回 DIRECTION_INTERNAL。
         """
         if not self.public:
             return self.DIRECTION_INTERNAL
@@ -1113,22 +1099,24 @@ class FollowUp(models.Model):
         return format_time_spent(self.time_spent)
 
     def time_spent_calculation(self):
-        "Returns timedelta according to rules settings."
+        """
+        根据规则配置计算并返回时间差 timedelta。
+        """
 
         open_hours = helpdesk_settings.FOLLOWUP_TIME_SPENT_OPENING_HOURS
         holidays = helpdesk_settings.FOLLOWUP_TIME_SPENT_EXCLUDE_HOLIDAYS
         exclude_statuses = helpdesk_settings.FOLLOWUP_TIME_SPENT_EXCLUDE_STATUSES
         exclude_queues = helpdesk_settings.FOLLOWUP_TIME_SPENT_EXCLUDE_QUEUES
 
-        # queryset for this ticket previous follow-ups
+        # 查询此工单之前的处理记录
         prev_fup_qs = self.ticket.followup_set.all()
         if self.id:
-            # if the follow-up exist in DB, only keep previous follow-ups
+            # 若当前记录已存在于数据库，仅保留时间早于它的记录
             prev_fup_qs = prev_fup_qs.filter(date__lt=self.date)
 
-        # handle exclusions
+        # 处理耗时统计的排除规则
 
-        # extract previous status from follow-up or ticket for exclusion check
+        # 从上一条处理记录或工单中获取先前状态，用于检查排除规则
         if exclude_statuses:
             try:
                 prev_fup = prev_fup_qs.latest("date")
@@ -1136,11 +1124,11 @@ class FollowUp(models.Model):
             except ObjectDoesNotExist:
                 prev_status = self.ticket.status
 
-            # don't calculate status exclusions
+            # 命中状态排除规则，不计入耗时
             if prev_status in exclude_statuses:
                 return datetime.timedelta(seconds=0)
 
-        # find the previous queue for exclusion check
+        # 获取先前所属队列，用于检查排除规则
         if exclude_queues:
             try:
                 prev_fup_ids = prev_fup_qs.values_list("id", flat=True)
@@ -1152,31 +1140,31 @@ class FollowUp(models.Model):
             except ObjectDoesNotExist:
                 prev_queue_slug = self.ticket.queue.slug
 
-            # don't calculate queue exclusions
+            # 命中队列排除规则，不计入耗时
             if prev_queue_slug in exclude_queues:
                 return datetime.timedelta(seconds=0)
 
-        # no exclusion found
+        # 未命中排除规则
 
         time_spent_seconds = 0
 
-        # extract earliest from previous follow-up or ticket
+        # 从上一条处理记录或工单中获取起始时间
         try:
             prev_fup = prev_fup_qs.latest("date")
             earliest = prev_fup.date
         except ObjectDoesNotExist:
             earliest = self.ticket.created
 
-        # latest time is current follow-up date
+        # 结束时间为当前处理记录的时间
         latest = self.date
 
-        # split time interval by days
+        # 按天拆分时间区间
         days = latest.toordinal() - earliest.toordinal()
         for day in range(days + 1):
             if day == 0:
                 start_day_time = earliest
                 if days == 0:
-                    # close single day case
+                    # 起止时间在同一天时的处理
                     end_day_time = latest
                 else:
                     end_day_time = earliest.replace(
@@ -1202,10 +1190,9 @@ class FollowUp(models.Model):
 
 class TicketChangeQuerySet(models.QuerySet):
     def public(self):
-        """Changes that may be shown to the submitter.
-
-        Changes to a custom field are recorded under the field's name, so
-        those whose field is a staff-only custom field are left out.
+        """
+        返回允许向提交人展示的字段变更。
+        自定义字段变更以字段名记录；仅工作人员可见的自定义字段变更会被排除。
         """
         return self.exclude(
             field__in=CustomField.objects.filter(staff_only=True).values("name")
@@ -1214,8 +1201,7 @@ class TicketChangeQuerySet(models.QuerySet):
 
 class TicketChange(models.Model):
     """
-    For each FollowUp, any changes to the parent ticket (eg Title, Priority,
-    etc) are tracked here for display purposes.
+    记录每次 FollowUp 对所属工单所做的字段变更（如标题、优先级等），用于展示变更明细。
     """
 
     followup = models.ForeignKey(
@@ -1262,14 +1248,15 @@ class TicketChange(models.Model):
 
 
 def attachment_path(instance, filename):
-    """Just bridge"""
+    """
+    转发调用附件实例的方法，获取附件存储路径。
+    """
     return instance.attachment_path(filename)
 
 
 class Attachment(models.Model):
     """
-    Represents a file attached to a follow-up. This could come from an e-mail
-    attachment, or it could be uploaded via the web interface.
+    表示附件文件，可来自电子邮件附件，也可通过网页上传。
     """
 
     file = models.FileField(
@@ -1322,8 +1309,9 @@ class Attachment(models.Model):
         return self.file.file.size
 
     def attachment_path(self, filename):
-        """Provide a file path that will help prevent files being overwritten, by
-        putting attachments in a folder off attachments for ticket/followup_id/.
+        """
+        生成附件存储路径，将文件放入与工单／处理记录 ID 对应的目录，
+        降低同名附件被覆盖的风险。
         """
         assert NotImplementedError(
             "This method is to be implemented by Attachment classes"
@@ -1374,14 +1362,11 @@ class KBIAttachment(Attachment):
 
 class PreSetReply(models.Model):
     """
-    We can allow the admin to define a number of pre-set replies, used to
-    simplify the sending of updates and resolutions. These are basically Django
-    templates with a limited context - however if you wanted to get crafy it would
-    be easy to write a reply that displays ALL updates in hierarchical order etc
-    with use of for loops over {{ ticket.followup_set.all }} and friends.
+    允许管理员定义预设回复，简化处理进展和解决方案的发送。
+    预设回复本质上是可使用有限上下文的 Django 模板。
+    例如，可遍历 {{ ticket.followup_set.all }}，按层次展示所有处理记录。
 
-    When replying to a ticket, the user can select any reply set for the current
-    queue, and the body text is fetched via AJAX.
+    回复工单时，用户可以选择当前队列的预设回复，并通过 AJAX 获取正文。
     """
 
     class Meta:
@@ -1421,13 +1406,10 @@ class PreSetReply(models.Model):
 
 class EscalationExclusion(models.Model):
     """
-    An 'EscalationExclusion' lets us define a date on which escalation should
-    not happen, for example a weekend or public holiday.
+    EscalationExclusion 用于指定不执行优先级升级的日期，例如周末或公共假日。
+    也适用于每周仅在某一天处理业务的队列。
 
-    You may also have a queue that is only used on one day per week.
-
-    To create these on a regular basis, check out the README file for an
-    example cronjob that runs 'create_escalation_exclusions.py'.
+    如需定期创建排除日期，可参考 README 中运行 create_escalation_exclusions.py 的 cron 示例。
     """
 
     queues = models.ManyToManyField(
@@ -1459,11 +1441,8 @@ class EscalationExclusion(models.Model):
 
 class EmailTemplate(models.Model):
     """
-    Since these are more likely to be changed than other templates, we store
-    them in the database.
-
-    This means that an admin can change email templates without having to have
-    access to the filesystem.
+    邮件模板比其他模板更常需要修改，因此存储在数据库中。
+    这样管理员无需访问文件系统，也能修改邮件模板。
     """
 
     template_name = models.CharField(
@@ -1524,8 +1503,7 @@ class EmailTemplate(models.Model):
 
 class KBCategory(models.Model):
     """
-    Represents a category for a group of questions and answers in the
-    knowledge base.
+    表示知识库中一组问答所属的分类。
     """
 
     name = models.CharField(_("Name of the category"), max_length=100)
@@ -1559,8 +1537,7 @@ class KBCategory(models.Model):
 
 class KBItem(models.Model):
     """
-    An item within the knowledgebase. Very straightforward question/answer
-    style system.
+    表示知识库中的一篇条目，采用简单的问答形式。
     """
 
     voted_by = models.ManyToManyField(settings.AUTH_USER_MODEL, related_name="votes")
@@ -1624,7 +1601,9 @@ class KBItem(models.Model):
 
     @property
     def score(self) -> int | str:
-        """Return a score out of 10 or Unrated if no votes"""
+        """
+        返回满分为 10 分的评分；没有投票时返回“未评分”。
+        """
 
         if self.votes > 0:
             return (self.recommendations / self.votes) * 10
@@ -1651,14 +1630,12 @@ class KBItem(models.Model):
 
 class SavedSearch(models.Model):
     """
-    Allow a user to save a ticket search, eg their filtering and sorting
-    options, and optionally share it with other users. This lets people
-    easily create a set of commonly-used filters, such as:
-        * My tickets waiting on me
-        * My tickets waiting on submitter
-        * My tickets in 'Priority Support' queue with priority of 1
-        * All tickets containing the word 'billing'.
-         etc...
+    允许用户保存工单搜索的筛选和排序条件，并可选择与其他用户共享。
+    便于建立常用筛选，例如：
+        * 等待我处理的工单；
+        * 等待提交人回复的工单；
+        * “优先支持”队列中优先级为 1 的工单；
+        * 包含 billing 一词的所有工单。
     """
 
     user = models.ForeignKey(
@@ -1728,9 +1705,7 @@ def ticket_respond_layout_default():
 
 class UserSettings(models.Model):
     """
-    A bunch of user-specific settings that we want to be able to define, such
-    as notification preferences and other things that should probably be
-    configurable.
+    保存用户个人设置，例如通知偏好及其他可配置选项。
     """
 
     PAGE_SIZES = ((10, "10"), (25, "25"), (50, "50"), (100, "100"))
@@ -1821,12 +1796,10 @@ class UserSettings(models.Model):
 
 def create_usersettings(sender, instance, created, **kwargs):
     """
-    Helper function to create UserSettings instances as
-    required, eg when we first create the UserSettings database
-    table via 'syncdb' or when we save a new user.
+    在需要时创建 UserSettings 实例的辅助函数。
+    例如，首次通过旧版 syncdb 创建 UserSettings 数据表，或保存新用户时使用。
 
-    If we end up with users with no UserSettings, then we get horrible
-    'DoesNotExist: UserSettings matching query does not exist.' errors.
+    如果用户缺少对应设置记录，访问时会出现 UserSettings.DoesNotExist 异常。
     """
     if created:
         UserSettings.objects.create(user=instance)
@@ -1837,9 +1810,8 @@ models.signals.post_save.connect(create_usersettings, sender=settings.AUTH_USER_
 
 class IgnoreEmail(models.Model):
     """
-    This model lets us easily ignore e-mails from certain senders when
-    processing IMAP and POP3 mailboxes, eg mails from postmaster or from
-    known trouble-makers.
+    处理 IMAP 或 POP3 邮箱时，忽略特定发件人的邮件，
+    例如 postmaster 或已知需要屏蔽的发件人。
     """
 
     class Meta:
@@ -1895,8 +1867,9 @@ class IgnoreEmail(models.Model):
         return super().save(*args, **kwargs)
 
     def queue_list(self):
-        """Return a list of the queues this IgnoreEmail applies to.
-        If this IgnoreEmail applies to ALL queues, return '*'.
+        """
+        返回此 IgnoreEmail 规则适用的队列列表。
+        若适用于所有队列，则返回 '*'。
         """
         queues = self.queues.all().order_by("title")
         if len(queues) == 0:
@@ -1906,14 +1879,14 @@ class IgnoreEmail(models.Model):
 
     def test(self, email):
         """
-        Possible situations:
-            1. Username & Domain both match
-            2. Username is wildcard, domain matches
-            3. Username matches, domain is wildcard
-            4. username & domain are both wildcards
-            5. Other (no match)
+        可能的匹配情况：
+            1. 用户名和域名均匹配；
+            2. 用户名是通配符，域名匹配；
+            3. 用户名匹配，域名是通配符；
+            4. 用户名和域名均为通配符；
+            5. 其他情况，即不匹配。
 
-            1-4 return True, 5 returns False.
+        前四种情况返回 True，第五种返回 False。
         """
 
         own_parts = self.email_address.split("@")
@@ -1932,12 +1905,8 @@ class IgnoreEmail(models.Model):
 
 class TicketCC(models.Model):
     """
-    Often, there are people who wish to follow a ticket who aren't the
-    person who originally submitted it. This model provides a way for those
-    people to follow a ticket.
-
-    In this circumstance, a 'person' could be either an e-mail address or
-    an existing system user.
+    允许最初提交人之外的其他人员关注工单。
+    关注者可以是一个电子邮件地址，也可以是系统中的已有用户。
     """
 
     ticket = models.ForeignKey(
@@ -2007,7 +1976,7 @@ class CustomFieldManager(models.Manager):
 
 class CustomField(models.Model):
     """
-    Definitions for custom fields that are glued onto each ticket.
+    定义附加到工单上的自定义字段。
     """
 
     name = models.SlugField(
@@ -2150,7 +2119,7 @@ class CustomField(models.Model):
             "slug": serializers.SlugField,
         }
 
-        # Prepare attributes for each types
+        # 根据各字段类型准备对应属性
         attributes = {
             "label": self.label,
             "help_text": self.help_text,
@@ -2202,9 +2171,8 @@ class TicketCustomFieldValue(models.Model):
 
 class TicketDependency(models.Model):
     """
-    The ticket identified by `ticket` cannot be resolved until the ticket in `depends_on` has been resolved.
-    To help enforce this, a helper function `can_be_resolved` on each Ticket instance checks that
-    these have all been resolved.
+    ticket 指向的工单必须等 depends_on 指向的工单解决后，才能被解决。
+    Ticket 实例的 can_be_resolved 辅助方法用于检查这些依赖工单是否均已解决。
     """
 
     class Meta:

@@ -76,7 +76,9 @@ class TicketRespondLayoutTests(TestCase):
         self.assertIn('id="respond-tab-pane"', page)
 
     def test_unknown_layout_falls_back_to_tabs(self):
-        """if a typo in setting ticket_respond_layout fallback to tabs"""
+        """
+        ticket_respond_layout 设置值拼写错误时，回退为选项卡布局。
+        """
         self.set_layout("TYPO")
         page = self.get_page()
         self.assertIn('id="respond-tab-pane"', page)

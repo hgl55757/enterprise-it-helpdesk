@@ -1,9 +1,8 @@
 """
-django-helpdesk - A Django powered ticket tracker for small enterprise.
+django-helpdesk：基于 Django、面向小型企业的工单跟踪系统。
+lib.py：通用辅助函数，例如多部分邮件处理。
 
 (c) Copyright 2008 Jutda. All Rights Reserved. See LICENSE for details.
-
-lib.py - Common functions (eg multipart e-mail)
 """
 
 import logging
@@ -72,17 +71,8 @@ def queue_template_context(queue):
 
 def safe_template_context(ticket):
     """
-    Return a dictionary that can be used as a template context to render
-    comments and other details with ticket or queue parameters. Note that
-    we don't just provide the Ticket & Queue objects to the template as
-    they could reveal confidential information. Just imagine these two options:
-        * {{ ticket.queue.email_box_password }}
-        * {{ ticket.assigned_to.password }}
-
-    Ouch!
-
-    The downside to this is that if we make changes to the model, we will also
-    have to update this code. Perhaps we can find a better way in the future.
+    返回可用于渲染评论等内容的模板上下文字典，提供受控的工单和队列参数。不要直接暴露完整 Ticket、Queue 对象，以免通过 {{ ticket.queue.email_box_password }} 或 {{ ticket.assigned_to.password }} 读取机密信息。
+    代价是模型变化后需同步维护此映射，未来可考虑更好的实现。
     """
 
     context = {
@@ -95,11 +85,9 @@ def safe_template_context(ticket):
 
 
 def text_is_spam(text, request):
-    # Based on a blog post by 'sciyoshi':
+    # 参考 sciyoshi 的博客文章。
     # http://sciyoshi.com/blog/2008/aug/27/using-akismet-djangos-new-comments-framework/
-    # This will return 'True' is the given text is deemed to be spam, or
-    # False if it is not spam. If it cannot be checked for some reason, we
-    # assume it isn't spam.
+    # 认定为垃圾内容时返回 True，否则返回 False；无法检查时默认视为非垃圾内容。
     try:
         from akismet import Akismet
     except ImportError:
@@ -112,17 +100,17 @@ def text_is_spam(text, request):
     except ImproperlyConfigured:
         site = Site(domain="configure-django-sites.com")
 
-    # see https://akismet.readthedocs.io/en/latest/overview.html#using-akismet
+    # 参考 https://akismet.readthedocs.io/en/latest/overview.html#using-akismet
 
     apikey = None
 
     if hasattr(settings, "TYPEPAD_ANTISPAM_API_KEY"):
         apikey = settings.TYPEPAD_ANTISPAM_API_KEY
     elif hasattr(settings, "PYTHON_AKISMET_API_KEY"):
-        # new env var expected by python-akismet package
+        # python-akismet 包要求的新环境变量。
         apikey = settings.PYTHON_AKISMET_API_KEY
     elif hasattr(settings, "AKISMET_API_KEY"):
-        # deprecated, but kept for backward compatibility
+        # 已弃用，仅为向后兼容而保留。
         apikey = settings.AKISMET_API_KEY
     else:
         return False
@@ -178,9 +166,7 @@ def process_attachments(followup, attached_files):
                 att.save()
 
                 if attached.size < max_email_attachment_size:
-                    # Only files smaller than 512kb (or as defined in
-                    # settings.HELPDESK_MAX_EMAIL_ATTACHMENT_SIZE) are sent via
-                    # email.
+                    # 仅通过邮件发送小于 512 KB 或 HELPDESK_MAX_EMAIL_ATTACHMENT_SIZE 配置上限的文件。
                     attachments.append([filename, att.file])
 
     if errors:
@@ -190,8 +176,8 @@ def process_attachments(followup, attached_files):
 
 
 def format_time_spent(time_spent):
-    """Format time_spent attribute to "[H]HHh:MMm" text string to be align in
-    all graphical outputs
+    """
+    将 time_spent 统一格式化为 [H]HHh:MMm，保持各界面的显示一致。
     """
     if time_spent:
         time_spent = f"{int(time_spent.total_seconds()) // 3600:02d}h:{int(time_spent.total_seconds()) % 3600 // 60:02d}m"
@@ -201,7 +187,9 @@ def format_time_spent(time_spent):
 
 
 def convert_value(value):
-    """Convert date/time data type to known fixed format string"""
+    """
+    将日期时间类型转换为已知的固定格式字符串。
+    """
     if type(value) is datetime:
         return value.strftime(helpdesk_settings.CUSTOMFIELD_DATETIME_FORMAT)
     elif type(value) is date:
@@ -213,11 +201,13 @@ def convert_value(value):
 
 
 def daily_time_spent_calculation(earliest, latest, open_hours):
-    """Returns the number of seconds for a single day time interval according to open hours."""
+    """
+    根据营业时间计算单日时间区间内的秒数。
+    """
 
     time_spent_seconds = 0
 
-    # avoid rendering day in different locale
+    # 避免日期按不同语言区域渲染。
     weekday = (
         "monday",
         "tuesday",
@@ -228,7 +218,7 @@ def daily_time_spent_calculation(earliest, latest, open_hours):
         "sunday",
     )[earliest.weekday()]
 
-    # enforce correct settings
+    # 确保配置有效。
     MIDNIGHT = 23.9999
     start, end = open_hours.get(weekday, (0, MIDNIGHT))
     if not 0 <= start <= end <= MIDNIGHT:
@@ -237,7 +227,7 @@ def daily_time_spent_calculation(earliest, latest, open_hours):
             f" setting for {weekday} out of (0, 23.9999) boundary"
         )
 
-    # transform decimals to minutes and seconds
+    # 将小数转换为分钟和秒。
     start_hour, start_minute, start_second = (
         int(start),
         int(start % 1 * 60),
@@ -249,7 +239,7 @@ def daily_time_spent_calculation(earliest, latest, open_hours):
         int(end * 60 % 1 * 60),
     )
 
-    # translate time for delta calculation
+    # 转换时间，以便计算时间差。
     earliest_f = earliest.hour + earliest.minute / 60 + earliest.second / 3600
     latest_f = (
         latest.hour
@@ -258,7 +248,7 @@ def daily_time_spent_calculation(earliest, latest, open_hours):
         + latest.microsecond / (60 * 60 * 999999)
     )
 
-    # if latest time is midnight and close hour is midnight, add a second to the time spent
+    # 若结束时间与营业结束时间均为午夜，为工时增加一秒。
     if latest_f >= MIDNIGHT and end == MIDNIGHT:
         time_spent_seconds += 1
 
@@ -293,8 +283,7 @@ def get_assignable_users(filter_staff: bool) -> QuerySet:
 
 def build_base_url() -> str:
     """
-    Construct the base uri of the project based on domain configured
-    in the sites framework. Ex: https://mydomain.com
+    根据 sites 框架配置的域名构建项目基础地址，例如 https://mydomain.com。
     """
 
     from django.contrib.sites.models import Site

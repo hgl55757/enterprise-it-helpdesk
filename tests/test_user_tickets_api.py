@@ -1,11 +1,5 @@
-"""`/api/user_tickets/` must not treat a missing address as an identity.
-
-The endpoint answers "the tickets submitted by the current user" by matching
-`Ticket.submitter_email` against `User.email`. Neither field is verified and
-both can be empty, so an account with no address used to match every ticket
-with no address. The model default for `submitter_email` is NULL, which does
-not collide, but anything created through a form stores "" instead, and that
-is the ordinary path.
+"""
+/api/user_tickets/ 不得把缺失邮箱当作身份。接口将 Ticket.submitter_email 与 User.email 匹配，两者均未验证且可为空，过去无邮箱账号会匹配全部无邮箱工单。模型默认 NULL 不冲突，但普通表单会保存空字符串，实际流程确实可触发此问题。
 """
 
 from django.contrib.auth import get_user_model
@@ -30,8 +24,9 @@ class UserTicketsIdentityTestCase(APITestCase):
         return sorted(t["title"] for t in body.get("results", body))
 
     def test_an_account_without_an_address_gets_nothing(self):
-        """Even when tickets carry an empty submitter address, which is what a
-        form stores when the field is left blank."""
+        """
+        即使工单提交人邮箱为空字符串，也要正确处理；这是表单留空时保存的值。
+        """
         Ticket.objects.create(
             title="submitted anonymously through the form",
             queue=self.queue,
@@ -46,7 +41,9 @@ class UserTicketsIdentityTestCase(APITestCase):
         self.assertEqual(self.titles_for(self.no_address), [])
 
     def test_an_account_with_an_address_still_gets_its_own_tickets(self):
-        """The control: the endpoint must keep working for everyone else."""
+        """
+        正向对照：接口对其他用户仍正常工作。
+        """
         Ticket.objects.create(
             title="mine",
             queue=self.queue,
@@ -65,11 +62,9 @@ class UserTicketsIdentityTestCase(APITestCase):
         self.assertEqual(self.titles_for(self.owner), ["mine"])
 
     def test_the_match_stays_case_sensitive(self):
-        """Deliberately exact. An address differing only in case identifies a
-        different mailbox as far as this endpoint can tell, since nothing
-        verifies either side. Switching to __iexact would look like a usability
-        fix and would widen the same bug: more accounts matching tickets they
-        did not submit."""
+        """
+        刻意使用精确匹配。两边邮箱均未验证，大小写不同的地址在此接口中不可视为同一身份；改为 __iexact 虽看似改善体验，却可能让更多账号匹配到并非自己提交的工单。
+        """
         Ticket.objects.create(
             title="lower case submitter",
             queue=self.queue,
@@ -84,9 +79,9 @@ class UserTicketsIdentityTestCase(APITestCase):
 
 
 class SubmitterEmailStorageTestCase(TestCase):
-    """Pins the premise of the test above: a blank field is stored as "" rather
-    than NULL, so the collision is reachable through the ordinary flow rather
-    than only through code that sets the column explicitly."""
+    """
+    验证上项前提：表单空值存为空字符串而非 NULL，因此冲突可通过正常操作触发，不仅限于直接写数据库。
+    """
 
     def test_the_submit_form_stores_an_empty_string(self):
         User = get_user_model()

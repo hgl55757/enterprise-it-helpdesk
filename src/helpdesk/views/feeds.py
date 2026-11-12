@@ -1,10 +1,7 @@
 """
-django-helpdesk - A Django powered ticket tracker for small enterprise.
+django-helpdesk 工作人员专用 RSS 视图，向订阅阅读器等提供工单详情。
 
 (c) Copyright 2008 Jutda. All Rights Reserved. See LICENSE for details.
-
-views/feeds.py - A handful of staff-only RSS feeds to provide ticket details
-                 to feed readers or similar software.
 """
 
 from django.contrib.auth import get_user_model
@@ -84,9 +81,7 @@ class OpenTicketsByUser(Feed):
             )
 
     def items(self, obj):
-        # Scoped to the caller, not to obj["user"]: the feed can be requested
-        # for any username, so filtering only by assignee served another
-        # person's tickets from every queue.
+        # 按请求者权限限制，而不是按 obj['user'] 限制；订阅可请求任意用户名，若仅按处理人筛选，会泄露其在其他队列中的工单。
         tickets = obj["accessible"].filter(assigned_to=obj["user"])
         if obj["queue"]:
             tickets = tickets.filter(queue=obj["queue"])
@@ -140,9 +135,7 @@ class RecentFollowUps(Feed):
         return HelpdeskUser(request.user).accessible_tickets()
 
     def items(self, obj):
-        # Narrowed before the slice, not after, or the twenty most recent
-        # follow-ups would be selected across every queue and then filtered
-        # down to whatever happened to be reachable.
+        # 先限制权限再截取结果，否则会先从全部队列取最近二十条，再过滤，无法得到正确的可访问记录数量。
         return FollowUp.objects.filter(ticket__in=obj).order_by("-date")[:20]
 
 

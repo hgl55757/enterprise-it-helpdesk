@@ -1,6 +1,5 @@
 """
-Default settings for django-helpdesk.
-
+django-helpdesk 的默认配置。
 """
 
 import os
@@ -30,10 +29,10 @@ except AttributeError:
 
 HAS_TAG_SUPPORT = False
 
-# Use international timezones
+# 使用国际时区。
 USE_TZ: bool = True
 
-# check for secure cookie support
+# 检查安全 Cookie 支持。
 if os.environ.get("SECURE_PROXY_SSL_HEADER"):
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 
@@ -41,10 +40,10 @@ if os.environ.get("SECURE_PROXY_SSL_HEADER"):
     CSRF_COOKIE_SECURE = True
 
 ##########################################
-# generic options - visible on all pages #
+# 通用选项，影响所有页面。
 ##########################################
 
-# redirect to login page instead of the default homepage when users visits "/"?
+# 用户访问 / 时，是否跳转登录页而非默认主页？
 HELPDESK_REDIRECT_TO_LOGIN_BY_DEFAULT = getattr(
     settings, "HELPDESK_REDIRECT_TO_LOGIN_BY_DEFAULT", False
 )
@@ -65,72 +64,66 @@ HELPDESK_STAFF_VIEW_PROTECTOR = getattr(
     lambda _: None,
 )
 
-# Enable ticket and Email attachments
+# 启用工单及邮件附件。
 #
-# Caution! Set this to False, unless you have secured access to
-#   the uploaded files. Otherwise anyone on the Internet will be
-#   able to download your ticket attachments.
+# 注意：除非已保护上传文件的访问，否则应设为 False；否则互联网用户可能下载工单附件。
 HELPDESK_ENABLE_ATTACHMENTS = getattr(settings, "HELPDESK_ENABLE_ATTACHMENTS", True)
 
-# Create a backlink followup when a ticket references another ticket
+# 工单引用另一张工单时，是否生成反向链接处理记录？
 HELPDESK_ENABLE_BACKLINKS = getattr(settings, "HELPDESK_ENABLE_BACKLINKS", True)
 
-# Enable the Dependencies field on ticket view
+# 在工单详情中启用依赖字段。
 HELPDESK_ENABLE_DEPENDENCIES_ON_TICKET = getattr(
     settings, "HELPDESK_ENABLE_DEPENDENCIES_ON_TICKET", True
 )
 
-# Enable the Time spent on field on ticket view
+# 在工单详情中启用耗时字段。
 HELPDESK_ENABLE_TIME_SPENT_ON_TICKET = getattr(
     settings, "HELPDESK_ENABLE_TIME_SPENT_ON_TICKET", True
 )
 
-# raises a 404 to anon users. It's like it was invisible
+# 对匿名用户返回 404，使其无法发现页面。
 HELPDESK_ANON_ACCESS_RAISES_404 = getattr(
     settings, "HELPDESK_ANON_ACCESS_RAISES_404", False
 )
 
-# Disable Timeline on ticket list
+# 禁用工单列表时间线。
 HELPDESK_TICKETS_TIMELINE_ENABLED = getattr(
     settings, "HELPDESK_TICKETS_TIMELINE_ENABLED", True
 )
 
-# show extended navigation by default, to all users, irrespective of staff
-# status?
+# 是否默认向所有用户显示扩展导航，不区分工作人员身份？
 HELPDESK_NAVIGATION_ENABLED = getattr(settings, "HELPDESK_NAVIGATION_ENABLED", False)
 
-# Show the "My Tickets" navigation option for staff members - typically this is for when
-# staff can create tickets to action other staff.
+# 向工作人员显示“我的工单”导航，适用于工作人员也会向其他工作人员提交请求的场景。
 HELPDESK_SHOW_MY_TICKETS_IN_NAV_FOR_STAFF = getattr(
     settings, "HELPDESK_SHOW_MY_TICKETS_IN_NAV_FOR_STAFF", True
 )
 
-# use public CDNs to serve jquery and other javascript by default?
-# otherwise, use built-in static copy
+# 默认通过公共 CDN 提供 jQuery 等脚本；否则使用项目自带静态文件。
 HELPDESK_USE_CDN = getattr(settings, "HELPDESK_USE_CDN", False)
 
-# show dropdown list of languages that ticket comments can be translated into?
+# 是否显示评论翻译的目标语言下拉框？
 HELPDESK_TRANSLATE_TICKET_COMMENTS = getattr(
     settings, "HELPDESK_TRANSLATE_TICKET_COMMENTS", False
 )
 
-# list of languages to offer. if set to false,
-# all default google translate languages will be shown.
+# 提供的语言列表；设为 False 时显示 Google 翻译的默认语言列表。
 HELPDESK_TRANSLATE_TICKET_COMMENTS_LANG = getattr(
     settings,
     "HELPDESK_TRANSLATE_TICKET_COMMENTS_LANG",
     ["en", "de", "es", "fr", "it", "ru"],
 )
 
-# allow user to override default layout for 'followups' - work in progress.
+# 允许用户覆盖处理记录的默认布局，此功能尚在完善。
 HELPDESK_FOLLOWUP_MOD = getattr(settings, "HELPDESK_FOLLOWUP_MOD", False)
 
-# auto-subscribe user to ticket if (s)he responds to a ticket?
+# 用户回复工单后是否自动成为关注者？
 HELPDESK_AUTO_SUBSCRIBE_ON_TICKET_RESPONSE = getattr(
     settings, "HELPDESK_AUTO_SUBSCRIBE_ON_TICKET_RESPONSE", False
 )
 
-# URL schemes that are allowed within links
+# 链接中允许的 URL 协议。
 ALLOWED_URL_SCHEMES = getattr(
     settings,
     "ALLOWED_URL_SCHEMES",
@@ -152,7 +145,7 @@ ALLOWED_URL_SCHEMES = getattr(
     ),
 )
 
-# Ticket status choices
+# 工单状态选项。
 OPEN_STATUS = getattr(settings, "HELPDESK_TICKET_OPEN_STATUS", 1)
 REOPENED_STATUS = getattr(settings, "HELPDESK_TICKET_REOPENED_STATUS", 2)
 RESOLVED_STATUS = getattr(settings, "HELPDESK_TICKET_RESOLVED_STATUS", 3)
@@ -170,19 +163,19 @@ TICKET_STATUS_CHOICES = getattr(
     settings, "HELPDESK_TICKET_STATUS_CHOICES", DEFAULT_TICKET_STATUS_CHOICES
 )
 
-# List of status choices considered as "open"
+# 视为未关闭的状态列表。
 DEFAULT_TICKET_OPEN_STATUSES = (OPEN_STATUS, REOPENED_STATUS)
 TICKET_OPEN_STATUSES = getattr(
     settings, "HELPDESK_TICKET_OPEN_STATUSES", DEFAULT_TICKET_OPEN_STATUSES
 )
 
-# Ticket statuses that an incoming e-mail reply moves back to REOPENED_STATUS
+# 收到邮件回复时，哪些状态会转为 REOPENED_STATUS。
 DEFAULT_EMAIL_REOPEN_STATUSES = (CLOSED_STATUS,)
 EMAIL_REOPEN_STATUSES = getattr(
     settings, "HELPDESK_EMAIL_REOPEN_STATUSES", DEFAULT_EMAIL_REOPEN_STATUSES
 )
 
-# New status list choices depending on current ticket status
+# 根据工单当前状态提供可切换的新状态列表。
 DEFAULT_TICKET_STATUS_CHOICES_FLOW = {
     OPEN_STATUS: (
         OPEN_STATUS,
@@ -214,7 +207,7 @@ TICKET_STATUS_CHOICES_FLOW = getattr(
     settings, "HELPDESK_TICKET_STATUS_CHOICES_FLOW", DEFAULT_TICKET_STATUS_CHOICES_FLOW
 )
 
-# Bootstrap CSS class used to display each ticket status
+# 各工单状态对应的 Bootstrap CSS 类。
 DEFAULT_TICKET_STATUS_CSS_CLASSES = {
     OPEN_STATUS: "danger",
     REOPENED_STATUS: "warning",
@@ -226,7 +219,7 @@ TICKET_STATUS_CSS_CLASSES = getattr(
     settings, "HELPDESK_TICKET_STATUS_CSS_CLASSES", DEFAULT_TICKET_STATUS_CSS_CLASSES
 )
 
-# Ticket priority choices
+# 工单优先级选项。
 DEFAULT_TICKET_PRIORITY_CHOICES = (
     (1, _("1. Critical")),
     (2, _("2. High")),
@@ -238,7 +231,7 @@ TICKET_PRIORITY_CHOICES = getattr(
     settings, "HELPDESK_TICKET_PRIORITY_CHOICES", DEFAULT_TICKET_PRIORITY_CHOICES
 )
 
-# Bootstrap CSS class used to display each ticket priority
+# 各工单优先级对应的 Bootstrap CSS 类。
 DEFAULT_TICKET_PRIORITY_CSS_CLASSES = {
     1: "danger",
     2: "warning",
@@ -254,50 +247,50 @@ TICKET_PRIORITY_CSS_CLASSES = getattr(
 
 
 #########################
-# time tracking options #
+# 工时跟踪选项。
 #########################
 
-# Follow-ups automatic time_spent calculation
+# 处理记录是否自动计算 time_spent。
 FOLLOWUP_TIME_SPENT_AUTO = getattr(settings, "HELPDESK_FOLLOWUP_TIME_SPENT_AUTO", False)
 
-# Calculate time_spent according to open hours
+# 按营业时间计算 time_spent。
 FOLLOWUP_TIME_SPENT_OPENING_HOURS = getattr(
     settings, "HELPDESK_FOLLOWUP_TIME_SPENT_OPENING_HOURS", {}
 )
 
-# Holidays don't count for time_spent calculation
+# 节假日不计入工时。
 FOLLOWUP_TIME_SPENT_EXCLUDE_HOLIDAYS = getattr(
     settings, "HELPDESK_FOLLOWUP_TIME_SPENT_EXCLUDE_HOLIDAYS", ()
 )
 
-# Time doesn't count for listed ticket statuses
+# 所列工单状态不计入工时。
 FOLLOWUP_TIME_SPENT_EXCLUDE_STATUSES = getattr(
     settings, "HELPDESK_FOLLOWUP_TIME_SPENT_EXCLUDE_STATUSES", ()
 )
 
-# Time doesn't count for listed queues slugs
+# 所列队列 slug 不计入工时。
 FOLLOWUP_TIME_SPENT_EXCLUDE_QUEUES = getattr(
     settings, "HELPDESK_FOLLOWUP_TIME_SPENT_EXCLUDE_QUEUES", ()
 )
 
 ############################
-# options for public pages #
+# 公开页面选项。
 ############################
 
-# show 'view a ticket' section on public page?
+# 是否在公开页面显示“查看工单”区域？
 HELPDESK_VIEW_A_TICKET_PUBLIC = getattr(settings, "HELPDESK_VIEW_A_TICKET_PUBLIC", True)
 
-# show 'submit a ticket' section on public page?
+# 是否在公开页面显示“提交工单”区域？
 HELPDESK_SUBMIT_A_TICKET_PUBLIC = getattr(
     settings, "HELPDESK_SUBMIT_A_TICKET_PUBLIC", True
 )
 
-# change that to custom class to have extra fields or validation (like captcha)
+# 替换为自定义类可增加字段或校验，例如验证码。
 HELPDESK_PUBLIC_TICKET_FORM_CLASS = getattr(
     settings, "HELPDESK_PUBLIC_TICKET_FORM_CLASS", "helpdesk.forms.PublicTicketForm"
 )
 
-# Custom fields constants
+# 自定义字段常量。
 CUSTOMFIELD_TO_FIELD_DICT = {
     "boolean": forms.BooleanField,
     "date": forms.DateField,
@@ -314,13 +307,11 @@ CUSTOMFIELD_DATETIME_FORMAT = f"{CUSTOMFIELD_DATE_FORMAT}T%H:%M"
 
 
 ###################################
-# options for update_ticket views #
+# 工单更新视图选项。
 ###################################
 
 """ options for update_ticket views """
-# allow non-staff users to interact with tickets?
-# can be True/False or a callable accepting the active user and returning
-# True if they must be considered helpdesk staff
+# 是否允许非工作人员操作工单？可设为布尔值，或传入接收当前用户的可调用对象，返回 True 时将其视为服务台工作人员。
 HELPDESK_ALLOW_NON_STAFF_TICKET_UPDATE = getattr(
     settings, "HELPDESK_ALLOW_NON_STAFF_TICKET_UPDATE", False
 )
@@ -333,7 +324,7 @@ if not (
         RuntimeWarning,
     )
 
-# show edit buttons in ticket follow ups.
+# 显示处理记录编辑按钮。
 HELPDESK_SHOW_EDIT_BUTTON_FOLLOW_UP = getattr(
     settings, "HELPDESK_SHOW_EDIT_BUTTON_FOLLOW_UP", True
 )
@@ -342,104 +333,97 @@ HELPDESK_SHOW_CUSTOM_FIELDS_FOLLOW_UP_LIST = getattr(
     settings, "HELPDESK_SHOW_CUSTOM_FIELDS_FOLLOW_UP_LIST", []
 )
 
-# default order in which follow ups are listed on the ticket view.
-# If True, the most recent follow up is listed first (newest first).
-# If False, the oldest follow up is listed first (oldest first).
-# Users can still toggle the order from the ticket view regardless of this
-# setting.
+# 处理记录默认顺序：True 为最新在前，False 为最早在前；无论此配置如何，用户仍可在详情页切换顺序。
 HELPDESK_FOLLOWUP_NEWEST_FIRST = getattr(
     settings, "HELPDESK_FOLLOWUP_NEWEST_FIRST", False
 )
 
-# show delete buttons in ticket follow ups if user is 'superuser'
+# 为超级用户显示处理记录删除按钮。
 HELPDESK_SHOW_DELETE_BUTTON_SUPERUSER_FOLLOW_UP = getattr(
     settings, "HELPDESK_SHOW_DELETE_BUTTON_SUPERUSER_FOLLOW_UP", False
 )
 
-# make all updates public by default? this will hide the 'is this update
-# public' checkbox
+# 是否默认公开所有更新？启用后隐藏“是否公开此次更新”复选框。
 HELPDESK_UPDATE_PUBLIC_DEFAULT = getattr(
     settings, "HELPDESK_UPDATE_PUBLIC_DEFAULT", False
 )
 
-# only show staff users in ticket owner drop-downs
+# 工单处理人下拉框仅显示工作人员。
 HELPDESK_STAFF_ONLY_TICKET_OWNERS = getattr(
     settings, "HELPDESK_STAFF_ONLY_TICKET_OWNERS", False
 )
 
-# only show staff users in ticket cc drop-down
+# 工单抄送用户下拉框仅显示工作人员。
 HELPDESK_STAFF_ONLY_TICKET_CC = getattr(
     settings, "HELPDESK_STAFF_ONLY_TICKET_CC", False
 )
 
-# allow the subject to have a configurable template.
+# 允许通过模板配置邮件主题。
 HELPDESK_EMAIL_SUBJECT_TEMPLATE = getattr(
     settings,
     "HELPDESK_EMAIL_SUBJECT_TEMPLATE",
     "{{ ticket.ticket }} {{ ticket.title|safe }} %(subject)s",
 )
-# since django-helpdesk may not work correctly without the ticket ID
-# in the subject, let's do a check for it quick:
+# 邮件主题缺少工单 ID 可能影响系统工作，因此先检查模板。
 if HELPDESK_EMAIL_SUBJECT_TEMPLATE.find("ticket.ticket") < 0:
     raise ImproperlyConfigured
 
-# default fallback locale when queue locale not found
+# 找不到队列语言区域时的回退语言。
 HELPDESK_EMAIL_FALLBACK_LOCALE = getattr(
     settings, "HELPDESK_EMAIL_FALLBACK_LOCALE", "en"
 )
 
-# default maximum email attachment size, in bytes
-# only attachments smaller than this size will be sent via email
+# 邮件附件默认大小上限，单位为字节；仅发送小于该值的附件。
 HELPDESK_MAX_EMAIL_ATTACHMENT_SIZE = getattr(
     settings, "HELPDESK_MAX_EMAIL_ATTACHMENT_SIZE", 512000
 )
 
-# Send email notifications for internal ticket submitter.
+# 向内部工单提交人发送邮件通知。
 HELPDESK_NOTIFY_SUBMITTER_FOR_ALL_TICKET_CHANGES = getattr(
     settings,
     "HELPDESK_NOTIFY_SUBMITTER_FOR_ALL_TICKET_CHANGES",
     False,
 )
 
-# If True, private follow-ups (public=False) will not trigger any email notifications
+# 设为 True 时，私有处理记录（public=False）不触发任何邮件通知。
 HELPDESK_PRIVATE_FOLLOWUP_MEANS_NO_EMAILS = getattr(
     settings, "HELPDESK_PRIVATE_FOLLOWUP_MEANS_NO_EMAILS", False
 )
 
 ########################################
-# options for staff.create_ticket view #
+# 工作人员创建工单页面的选项。
 ########################################
 
-# hide the 'assigned to' / 'Case owner' field from the 'create_ticket' view?
+# 是否隐藏创建页面的处理人字段？
 HELPDESK_CREATE_TICKET_HIDE_ASSIGNED_TO = getattr(
     settings, "HELPDESK_CREATE_TICKET_HIDE_ASSIGNED_TO", False
 )
 
 #################
-# email options #
+# 邮件选项。
 #################
 
-# default Queue email submission settings
+# 队列邮件提交功能的默认配置。
 QUEUE_EMAIL_BOX_TYPE = getattr(settings, "QUEUE_EMAIL_BOX_TYPE", None)
 QUEUE_EMAIL_BOX_SSL = getattr(settings, "QUEUE_EMAIL_BOX_SSL", None)
 QUEUE_EMAIL_BOX_HOST = getattr(settings, "QUEUE_EMAIL_BOX_HOST", None)
 QUEUE_EMAIL_BOX_USER = getattr(settings, "QUEUE_EMAIL_BOX_USER", None)
 QUEUE_EMAIL_BOX_PASSWORD = getattr(settings, "QUEUE_EMAIL_BOX_PASSWORD", None)
 
-# only process emails with a valid tracking ID? (throws away all other mail)
+# 是否只处理含有效跟踪 ID 的邮件，并丢弃其余邮件？
 QUEUE_EMAIL_BOX_UPDATE_ONLY = getattr(settings, "QUEUE_EMAIL_BOX_UPDATE_ONLY", False)
 
-# only allow users to access queues that they are members of?
+# 是否仅允许用户访问其所属队列？
 HELPDESK_ENABLE_PER_QUEUE_STAFF_PERMISSION = getattr(
     settings, "HELPDESK_ENABLE_PER_QUEUE_STAFF_PERMISSION", False
 )
 
-# use https in the email links
+# 邮件链接使用 HTTPS。
 HELPDESK_USE_HTTPS_IN_EMAIL_LINK = getattr(
     settings, "HELPDESK_USE_HTTPS_IN_EMAIL_LINK", settings.SECURE_SSL_REDIRECT
 )
 
-# Default to True for backwards compatibility
+# 为向后兼容，默认设为 True。
 HELPDESK_TEAMS_MODE_ENABLED = getattr(settings, "HELPDESK_TEAMS_MODE_ENABLED", True)
 if HELPDESK_TEAMS_MODE_ENABLED:
     HELPDESK_TEAMS_MODEL = getattr(settings, "HELPDESK_TEAMS_MODEL", "pinax_teams.Team")
@@ -459,36 +443,33 @@ else:
         return None
 
 
-# show kanban board?
+# 是否显示看板？
 HELPDESK_KANBAN_ENABLED = getattr(settings, "HELPDESK_KANBAN_ENABLED", True)
 
-# default number of weeks ahead to show tickets on the kanban board (0 or None = no filter)
+# 看板默认显示未来多少周的工单，0 或 None 表示不筛选。
 HELPDESK_KANBAN_DEFAULT_DUE_WEEKS = getattr(
     settings, "HELPDESK_KANBAN_DEFAULT_DUE_WEEKS", 2
 )
 
-# hide closed/duplicate tickets last modified more than this many weeks ago (0 or None = show all)
+# 隐藏最后修改时间超过此周数的已关闭或重复工单，0 或 None 表示全部显示。
 HELPDESK_KANBAN_DEFAULT_RENDER_CLOSED_TICKETS_WEEKS = getattr(
     settings, "HELPDESK_KANBAN_DEFAULT_RENDER_CLOSED_TICKETS_WEEKS", 6
 )
 
-# show knowledgebase links?
-# If Teams mode is enabled then it has to be on
+# 是否显示知识库链接？团队模式启用时必须开启。
 HELPDESK_KB_ENABLED = (
     True
     if HELPDESK_TEAMS_MODE_ENABLED
     else getattr(settings, "HELPDESK_KB_ENABLED", True)
 )
 
-# If set then we always save incoming emails as .eml attachments
-# which is quite noisy but very helpful for complicated markup, forwards and so on
-# (which gets stripped/corrupted otherwise)
+# 启用后始终将收到的邮件另存为 .eml 附件。虽然附件较多，但有助于排查复杂格式、转发等被提取过程剥离或损坏的内容。
 HELPDESK_ALWAYS_SAVE_INCOMING_EMAIL_MESSAGE = getattr(
     settings, "HELPDESK_ALWAYS_SAVE_INCOMING_EMAIL_MESSAGE", False
 )
 
 #######################
-# email OAUTH         #
+# 邮件 OAuth 配置。
 #######################
 
 HELPDESK_OAUTH = getattr(
@@ -497,35 +478,28 @@ HELPDESK_OAUTH = getattr(
     {"token_url": "", "client_id": "", "secret": "", "scope": [""]},
 )
 
-# Set Debug Logging Level for IMAP Services. Default to '0' for No Debugging
+# IMAP 服务调试级别，默认 0 表示不调试。
 HELPDESK_IMAP_DEBUG_LEVEL = getattr(settings, "HELPDESK_IMAP_DEBUG_LEVEL", 0)
 
 #############################################
-# file permissions - Attachment directories #
+# 附件目录权限。
 #############################################
 
-# Attachment directories should be created with permission 755 (rwxr-xr-x)
-# Override it in your own Django settings.py
+# 附件目录默认以 755（rwxr-xr-x）创建，可在自己的 settings.py 中覆盖。
 HELPDESK_ATTACHMENT_DIR_PERMS = int(
     getattr(settings, "HELPDESK_ATTACHMENT_DIR_PERMS", "755"), 8
 )
 
 HELPDESK_VALID_EXTENSIONS = getattr(settings, "VALID_EXTENSIONS", None)
 if HELPDESK_VALID_EXTENSIONS:
-    # Print to stderr
+    # 输出到标准错误。
     print(
         "VALID_EXTENSIONS is deprecated, use HELPDESK_VALID_EXTENSIONS instead",
         file=sys.stderr,
     )
 else:
-    # ".htm" and ".html" are deliberately absent. Attachments come from
-    # unauthenticated third parties (inbound email and the public ticket form)
-    # and are linked straight from the ticket page, served inline with a content
-    # type derived from the extension, so an allowed .html attachment is stored
-    # XSS against the staff member who opens it. The attachment field's own help
-    # text has never advertised HTML as an accepted type either. Operators who
-    # really need it can add it back through HELPDESK_VALID_EXTENSIONS, but they
-    # then own the consequences.
+    # 有意排除 .htm 和 .html，因为附件可能来自
+    # 附件可来自未认证的外部用户，页面直接链接文件，服务器按扩展名内联提供，因此允许 .html 可能对打开附件的工作人员造成存储型 XSS。附件提示也未承诺接受 HTML。确有需要可通过 HELPDESK_VALID_EXTENSIONS 加回，但部署者需承担相应风险。
     HELPDESK_VALID_EXTENSIONS = getattr(
         settings,
         "HELPDESK_VALID_EXTENSIONS",
@@ -546,11 +520,9 @@ HELPDESK_VALIDATE_ATTACHMENT_TYPES = getattr(
     settings, "HELPDESK_VALIDATE_ATTACHMENT_TYPES", True
 )
 
-# Let the rendered preview of an inbound email's HTML body load remote images.
+# 是否允许入站 HTML 邮件的预览加载远程图片？
 #
-# Off by default, which also stops tracking pixels in a customer's email from
-# firing when a staff member previews it. Most email clients block remote images
-# by default for the same reason. Turn it on if fidelity matters more than that.
+# 默认关闭，避免预览触发客户邮件中的追踪像素；多数邮件客户端同样默认拦截。若更重视原始显示效果，可开启。
 HELPDESK_HTML_PREVIEW_ALLOW_REMOTE_IMAGES = getattr(
     settings, "HELPDESK_HTML_PREVIEW_ALLOW_REMOTE_IMAGES", False
 )
@@ -589,7 +561,7 @@ LOG_WARN_WHEN_CC_EMAIL_LINKED_TO_MORE_THAN_1_USER = getattr(
 HELPDESK_API_ENABLED = getattr(settings, "HELPDESK_API_ENABLED", True)
 HELPDESK_UI_ENABLED = getattr(settings, "HELPDESK_UI_ENABLED", True)
 
-# Enable copying through the existing follow-up editor per deployment.
+# 按部署需要，允许通过现有处理记录编辑器复制内容。
 HELPDESK_ENABLE_FOLLOWUP_COPY = getattr(
     settings, "HELPDESK_ENABLE_FOLLOWUP_COPY", False
 )
