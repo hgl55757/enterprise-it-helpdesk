@@ -420,7 +420,7 @@ def update_ticket(
             or (old_status == Ticket.REOPENED_STATUS and bool(comment))
         )
     )
-    if should_update_resolution:
+    if should_update_resolution and public:
         ticket.resolution = comment
 
     # 上方可能已修改工单，因此用最新工单重新创建上下文。

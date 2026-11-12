@@ -176,6 +176,121 @@ class TicketActionsTestCase(TestCase):
         )
         self.assertContains(response, "Changed Status from Open to Closed")
 
+    def _assert_resolution_visibility(
+        self, *, public, initial_status, initial_resolution, new_status
+    ):
+        """通过真实更新入口提交，再检查数据库与提交人页面。"""
+        self.loginUser()
+        ticket = Ticket.objects.create(
+            **self.ticket_data,
+            submitter_email="employee@example.com",
+            status=initial_status,
+            resolution=initial_resolution,
+        )
+        comment = (
+            "Public solution from engineer"
+            if public
+            else "Private diagnostic detail for staff only"
+        )
+        post_data = {
+            "title": ticket.title,
+            "priority": ticket.priority,
+            "queue": ticket.queue_id,
+            "new_status": new_status,
+            "comment": comment,
+        }
+        if public:
+            post_data["public"] = "1"
+        # 私有更新不提交 public，模拟浏览器未勾选复选框的行为。
+        response = self.client.post(
+            reverse("helpdesk:update", kwargs={"ticket_id": ticket.id}),
+            post_data,
+        )
+        self.assertEqual(response.status_code, 302)
+
+        # 重新查询数据库，避免只验证内存对象而遗漏实际保存结果。
+        ticket.refresh_from_db()
+        self.assertEqual(ticket.status, new_status)
+        self.assertEqual(ticket.followup_set.count(), 1)
+        followup = ticket.followup_set.get()
+        self.assertEqual(followup.comment, comment)
+        self.assertEqual(followup.public, public)
+        self.assertEqual(followup.new_status, new_status)
+        expected_resolution = comment if public else initial_resolution
+        self.assertEqual(ticket.resolution, expected_resolution)
+
+        # 使用独立的未登录客户端和工单密钥，验证提交人端而非工作人员页面。
+        public_response = Client().get(
+            reverse("helpdesk:public_view"),
+            {
+                "ticket": ticket.ticket_for_url,
+                "email": ticket.submitter_email,
+                "key": ticket.secret_key,
+            },
+        )
+        self.assertTemplateUsed(public_response, "helpdesk/public_view_ticket.html")
+        if public:
+            self.assertContains(public_response, comment)
+        else:
+            self.assertNotContains(public_response, comment)
+            if initial_resolution:
+                self.assertContains(public_response, initial_resolution)
+
+    def test_private_resolve_does_not_publish_comment(self):
+        """私有评论仍保存到处理记录，但不新增公开解决方案。"""
+        self._assert_resolution_visibility(
+            public=False,
+            initial_status=Ticket.OPEN_STATUS,
+            initial_resolution=None,
+            new_status=Ticket.RESOLVED_STATUS,
+        )
+
+    def test_public_resolve_publishes_solution(self):
+        """公开评论解决工单时，解决方案与公开处理记录正常显示。"""
+        self._assert_resolution_visibility(
+            public=True,
+            initial_status=Ticket.OPEN_STATUS,
+            initial_resolution=None,
+            new_status=Ticket.RESOLVED_STATUS,
+        )
+
+    def test_private_resolve_preserves_existing_solution(self):
+        """工单重新打开后，私有解决评论不能覆盖原有公开方案。"""
+        self._assert_resolution_visibility(
+            public=False,
+            initial_status=Ticket.REOPENED_STATUS,
+            initial_resolution="Existing public solution",
+            new_status=Ticket.RESOLVED_STATUS,
+        )
+
+    def test_private_close_does_not_publish_comment(self):
+        """直接关闭且原解决方案为 NULL 时，也不能发布私有评论。"""
+        self._assert_resolution_visibility(
+            public=False,
+            initial_status=Ticket.OPEN_STATUS,
+            initial_resolution=None,
+            new_status=Ticket.CLOSED_STATUS,
+        )
+
+    def test_private_reopened_close_preserves_existing_solution(self):
+        """重新打开后再私有关闭，不能覆盖已有公开方案。"""
+        self._assert_resolution_visibility(
+            public=False,
+            initial_status=Ticket.REOPENED_STATUS,
+            initial_resolution="Existing public solution",
+            new_status=Ticket.CLOSED_STATUS,
+        )
+
+    def test_public_close_publishes_solution_when_missing(self):
+        """原解决方案为 NULL 时，公开关闭仍能正常写入解决方案。"""
+        self._assert_resolution_visibility(
+            public=True,
+            initial_status=Ticket.OPEN_STATUS,
+            initial_resolution=None,
+            new_status=Ticket.CLOSED_STATUS,
+        )
+
+
     def test_can_access_ticket(self):
         """
         验证非工作人员但被分配工单的用户仍视为处理人。
