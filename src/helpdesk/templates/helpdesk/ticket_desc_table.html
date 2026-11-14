@@ -97,10 +97,13 @@
                 <option value="0"
                         {% if not ticket.assigned_to %}
                           disabled selected{% endif %}>{% translate "Unassigned" %}</option>
+                {% if ticket.assigned_to and not ticket.assigned_to.is_staff or ticket.assigned_to and not ticket.assigned_to.is_active %}
+                  <option disabled selected>{{ ticket.assigned_to.get_username }} — {% translate "Reassignment required" %}</option>
+                {% endif %}
                 {% for user in assignable_users %}
                   <option value="{{ user.id }}"
                           {% if ticket.assigned_to and ticket.assigned_to.id == user.id %}selected{% endif %}>
-                    {{ user.get_full_name|default:user.username }}
+                    {{ user.get_username }}
                   </option>
                 {% endfor %}
               </select>
@@ -113,7 +116,7 @@
               <a class="btn bg-body-tertiary border"
                  data-bs-toggle="tooltip"
                  href="?take"
-                 title="{% translate 'Assign this ticket to ' %}{{ request.user.email }}">
+                 title="{% translate 'Handle this ticket myself' %}（{{ request.user.get_username }}）">
                 <i class="fa-regular fa-hand-paper"></i>
               </a>
             </div>
@@ -121,19 +124,20 @@
         </form>
       </div>
       <div class="col">
-        <small class="text-uppercase text-body-secondary">{% translate "Submitted by" %}</small>
+        {% include "helpdesk/include/ticket_submitter_account.html" with account=ticket.submitter %}
+        <small class="text-uppercase text-body-secondary">{% translate "Contact email" %}</small>
         <div class="input-group input-group-sm">
           <input type="text"
                  class="form-control"
                  value="{{ ticket.submitter_email }}"
-                 aria-label="Submitter email"
+                 aria-label="{% translate 'Contact email' %}"
                  readonly />
           {% if user.is_superuser %}
             {% if submitter_userprofile_url %}
               <a class="btn bg-body-tertiary border"
                  data-bs-toggle="tooltip"
                  href="{{ submitter_userprofile_url }}"
-                 title="{% translate "Edit " %}{{ ticket.submitter_email }}{% translate " user profile" %}">
+                 title="{% translate "Edit " %}{{ ticket.submitter.get_username }}{% translate " user profile" %}">
                 <i class="fas fa-address-book"></i>
               </a>
             {% endif %}

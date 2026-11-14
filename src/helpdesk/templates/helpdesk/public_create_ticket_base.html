@@ -12,6 +12,7 @@
     {% endif %}
     <form role="form" method="post" enctype='multipart/form-data'>
       {% csrf_token %}
+      {% include "helpdesk/include/ticket_submitter_account.html" with account=request.user creating=True %}
       {% bootstrap5_form form %}
       <button type="submit" class="btn btn-primary bg-gradient w-100 my-3">{% translate "Create Ticket" %}</button>
     </form>

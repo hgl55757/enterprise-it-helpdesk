@@ -57,14 +57,9 @@ class UserTicketViewSet(viewsets.ReadOnlyModelViewSet):
     permission_classes: ClassVar[list] = [IsAuthenticated]
 
     def get_queryset(self):
-        # submitter_email 和 User.email 均未验证且默认可为空，直接比较会让无邮箱账号匹配所有无邮箱工单。两边非空后才有可用于关联的地址。
-        email = self.request.user.email
-        if not email:
-            return Ticket.objects.none()
-        tickets = (
-            Ticket.objects.filter(submitter_email=email)
-            .exclude(submitter_email="")
-            .order_by("-created")
+        # 本人数据按稳定的账号外键查询，不根据邮箱认领历史或他人工单。
+        tickets = Ticket.objects.filter(submitter=self.request.user).order_by(
+            "-created", "-pk"
         )
         for ticket in tickets:
             ticket.set_custom_field_values()

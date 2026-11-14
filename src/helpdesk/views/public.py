@@ -215,7 +215,7 @@ class ViewTicket(TemplateView):
         email = request.GET.get("email", None)
         key = request.GET.get("key", "")
 
-        if not (ticket_req and email):
+        if not ticket_req:
             if ticket_req is None and email is None:
                 return SearchForTicketView.as_view()(request)
             else:
@@ -225,12 +225,19 @@ class ViewTicket(TemplateView):
 
         try:
             _queue, ticket_id = Ticket.queue_and_id_from_query(ticket_req)
-            if request.user.is_authenticated and request.user.email == email:
-                ticket = Ticket.objects.get(id=ticket_id, submitter_email__iexact=email)
-            else:
+            ticket = None
+            if request.user.is_authenticated:
+                ticket = Ticket.objects.filter(
+                    id=ticket_id, submitter=request.user
+                ).first()
+            if ticket is None:
+                # 旧工单及匿名／邮件访问仍需邮箱和访问密钥；相同邮箱不授予账号所有权。
+                if not email or not key:
+                    raise Ticket.DoesNotExist
                 ticket = Ticket.objects.get(
                     id=ticket_id, submitter_email__iexact=email, secret_key__iexact=key
                 )
+            email = ticket.submitter_email or ""
         except (ObjectDoesNotExist, ValueError):
             return SearchForTicketView.as_view()(
                 request, _("Invalid ticket ID or e-mail address. Please try again.")

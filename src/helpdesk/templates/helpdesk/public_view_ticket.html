@@ -45,7 +45,10 @@
       <p>{{ ticket.get_status }}</p>
     </div>
     <div class="col">
-      <small class="text-uppercase text-body-secondary">{% translate "Submitted by" %}</small>
+      {% if request.user.is_authenticated %}
+        {% include "helpdesk/include/ticket_submitter_account.html" with account=ticket.submitter %}
+      {% endif %}
+      <small class="text-uppercase text-body-secondary">{% translate "Contact email" %}</small>
       <p>{{ ticket.submitter_email }}</p>
     </div>
     <div class="col">

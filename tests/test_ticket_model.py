@@ -1,4 +1,6 @@
 import uuid
+from datetime import timedelta
+from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.db.models import ProtectedError
@@ -90,15 +92,17 @@ class TicketModelTests(TestCase):
         self.ticket.description = "Still awaiting my product"
         created, modified = self.ticket.created, self.ticket.modified
 
-        # 执行操作。
-        self.ticket.save()
+        # 明确推进时间，避免 Windows 时钟精度导致两次保存时间偶然相同。
+        next_time = modified + timedelta(seconds=1)
+        with patch("django.utils.timezone.now", return_value=next_time):
+            self.ticket.save()
         self.ticket.refresh_from_db()
 
         # 断言：创建时间保持不变。
         self.assertEqual(self.ticket.created, created)
 
         # 修改时间应更新。
-        self.assertNotEqual(self.ticket.modified, modified)
+        self.assertEqual(self.ticket.modified, next_time)
         self.assertTrue(self.ticket.modified > self.ticket.created)
 
     def test_very_long_title_is_truncated(self):
@@ -234,6 +238,7 @@ class TicketModelTests(TestCase):
         # 准备：工作人员 Alice 再提交一张工单。
         alice_ticket = Ticket.objects.create(
             title="Client called and she is upset",
+            submitter=self.user,
             submitter_email=self.user.email,  # 此处为 Alice 的邮箱。
             queue=self.queue,
         )

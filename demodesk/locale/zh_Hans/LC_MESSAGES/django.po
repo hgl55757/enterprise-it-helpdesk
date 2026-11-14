@@ -1701,3 +1701,35 @@ msgstr "工单自定义字段值"
 #: src/helpdesk/models.py
 msgid "Ticket custom field values"
 msgstr "工单自定义字段值"
+
+#: src/helpdesk/models.py
+msgid "Submitter account"
+msgstr "提交账号"
+
+#: src/helpdesk/models.py
+msgid "The authenticated user who submitted this ticket."
+msgstr "提交此工单的登录用户账号，与通知邮箱和处理人分开保存。"
+
+msgid "Contact email"
+msgstr "联系邮箱"
+
+msgid "Not signed in"
+msgstr "未登录（不关联账号）"
+
+msgid "No account linked"
+msgstr "未关联账号"
+
+msgid "Your signed-in account is recorded automatically. The contact email is used for notifications and does not determine ticket ownership."
+msgstr "系统会自动记录当前登录账号。联系邮箱用于接收通知，不用于判断工单归属。"
+
+msgid "Used for notifications; changing this address does not change the submitter account."
+msgstr "用于接收通知；修改此邮箱不会改变提交账号。"
+
+msgid "Required for ticket notifications. This email does not determine the submitter account."
+msgstr "必填，用于接收工单通知；此邮箱不用于判断提交账号。"
+
+msgid "Handle this ticket myself"
+msgstr "由我处理"
+
+msgid "Reassignment required"
+msgstr "当前账号无法处理，请重新分派"

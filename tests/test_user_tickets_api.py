@@ -1,6 +1,4 @@
-"""
-/api/user_tickets/ 不得把缺失邮箱当作身份。接口将 Ticket.submitter_email 与 User.email 匹配，两者均未验证且可为空，过去无邮箱账号会匹配全部无邮箱工单。模型默认 NULL 不冲突，但普通表单会保存空字符串，实际流程确实可触发此问题。
-"""
+"""本人工单以提交账号外键为准，不按未经验证的通知邮箱认领。"""
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase
@@ -20,79 +18,64 @@ class UserTicketsIdentityTestCase(APITestCase):
         self.client.force_authenticate(user)
         response = self.client.get("/api/user_tickets/")
         self.assertEqual(response.status_code, 200)
-        body = response.json()
-        return sorted(t["title"] for t in body.get("results", body))
+        return sorted(t["title"] for t in response.json()["results"])
 
-    def test_an_account_without_an_address_gets_nothing(self):
-        """
-        即使工单提交人邮箱为空字符串，也要正确处理；这是表单留空时保存的值。
-        """
-        Ticket.objects.create(
-            title="submitted anonymously through the form",
-            queue=self.queue,
-            description="d",
-            submitter_email="",
+    def ticket(self, title, **kwargs):
+        return Ticket.objects.create(
+            title=title, queue=self.queue, description="d", **kwargs
         )
-        Ticket.objects.create(
-            title="created without a submitter at all",
-            queue=self.queue,
-            description="d",
-        )
+
+    def test_unlinked_blank_addresses_do_not_grant_ownership(self):
+        self.ticket("anonymous", submitter_email="")
+        self.ticket("no submitter")
         self.assertEqual(self.titles_for(self.no_address), [])
 
-    def test_an_account_with_an_address_still_gets_its_own_tickets(self):
-        """
-        正向对照：接口对其他用户仍正常工作。
-        """
-        Ticket.objects.create(
-            title="mine",
-            queue=self.queue,
-            description="d",
-            submitter_email="owner@example.com",
-        )
-        Ticket.objects.create(
-            title="someone else's",
-            queue=self.queue,
-            description="d",
-            submitter_email="other@example.com",
-        )
-        Ticket.objects.create(
-            title="no submitter", queue=self.queue, description="d", submitter_email=""
+    def test_account_without_email_can_see_linked_ticket(self):
+        self.ticket("mine", submitter=self.no_address, submitter_email="")
+        self.assertEqual(self.titles_for(self.no_address), ["mine"])
+
+    def test_only_linked_tickets_are_returned(self):
+        self.ticket("mine", submitter=self.owner, submitter_email="contact@example.com")
+        self.ticket("unverified legacy", submitter_email=self.owner.email)
+        self.ticket(
+            "someone else", submitter=self.no_address, submitter_email=self.owner.email
         )
         self.assertEqual(self.titles_for(self.owner), ["mine"])
 
-    def test_the_match_stays_case_sensitive(self):
-        """
-        刻意使用精确匹配。两边邮箱均未验证，大小写不同的地址在此接口中不可视为同一身份；改为 __iexact 虽看似改善体验，却可能让更多账号匹配到并非自己提交的工单。
-        """
-        Ticket.objects.create(
-            title="lower case submitter",
-            queue=self.queue,
-            description="d",
-            submitter_email="owner@example.com",
+    def test_changing_account_email_keeps_ownership(self):
+        self.ticket("mine", submitter=self.owner, submitter_email=self.owner.email)
+        self.owner.email = "changed@example.com"
+        self.owner.save(update_fields=["email"])
+        self.assertEqual(self.titles_for(self.owner), ["mine"])
+
+    def test_duplicate_email_does_not_grant_ownership(self):
+        other = get_user_model().objects.create(
+            username="other", email=self.owner.email
         )
-        User = get_user_model()
-        mixed_case = User.objects.create(
+        self.ticket("mine", submitter=self.owner, submitter_email=self.owner.email)
+        self.assertEqual(self.titles_for(other), [])
+
+    def test_assignee_is_not_the_submitter(self):
+        self.ticket("assigned only", submitter=self.owner, assigned_to=self.no_address)
+        self.assertEqual(self.titles_for(self.no_address), [])
+
+    def test_case_variant_email_does_not_claim_legacy_tickets(self):
+        self.ticket("legacy", submitter_email="owner@example.com")
+        other = get_user_model().objects.create(
             username="mixed-case", email="Owner@Example.com"
         )
-        self.assertEqual(self.titles_for(mixed_case), [])
+        self.assertEqual(self.titles_for(other), [])
 
 
 class SubmitterEmailStorageTestCase(TestCase):
-    """
-    验证上项前提：表单空值存为空字符串而非 NULL，因此冲突可通过正常操作触发，不仅限于直接写数据库。
-    """
-
-    def test_the_submit_form_stores_an_empty_string(self):
+    def test_submit_form_binds_account_even_with_blank_notification_email(self):
         User = get_user_model()
         queue = Queue.objects.create(
             title="Queue", slug="queue", allow_public_submission=True
         )
         staff = User.objects.create(username="staff", is_staff=True, is_superuser=True)
-        staff.set_password("pass")
-        staff.save()
-        self.client.login(username="staff", password="pass")
-        self.client.post(
+        self.client.force_login(staff)
+        response = self.client.post(
             "/tickets/submit/",
             {
                 "queue": queue.id,
@@ -101,7 +84,8 @@ class SubmitterEmailStorageTestCase(TestCase):
                 "priority": 3,
                 "submitter_email": "",
             },
-            follow=True,
         )
+        self.assertEqual(response.status_code, 302)
         ticket = Ticket.objects.get(title="no address given")
         self.assertEqual(ticket.submitter_email, "")
+        self.assertEqual(ticket.submitter, staff)

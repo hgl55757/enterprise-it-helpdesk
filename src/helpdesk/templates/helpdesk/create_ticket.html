@@ -28,6 +28,7 @@
 
                 <form method='post' enctype='multipart/form-data'>
                     {% csrf_token %}
+                    {% include "helpdesk/include/ticket_submitter_account.html" with account=request.user creating=True %}
                     {% for field in form %}
                         {% if field.is_hidden %}
                             {{ field }}

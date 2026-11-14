@@ -116,6 +116,8 @@ class UserTicketsApiTestCase(StaffOnlyCustomFieldsMixin, APITestCase):
         self.staff = User.objects.create(
             username="staff", email="staff@example.com", is_staff=True
         )
+        self.ticket.submitter = self.submitter
+        self.ticket.save(update_fields=["submitter"])
 
     def test_submitter_does_not_get_staff_only_field(self):
         self.client.force_authenticate(self.submitter)

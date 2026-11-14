@@ -240,16 +240,11 @@ def dashboard(request):
         kbitems = huser.get_assigned_kb_items()
 
     # 当前用户提交的所有工单
-    all_tickets_reported_by_current_user = ""
-    email_current_user = request.user.email
-    if email_current_user:
-        all_tickets_reported_by_current_user = (
-            Ticket.objects.select_related("queue")
-            .filter(
-                submitter_email=email_current_user,
-            )
-            .order_by(all_tickets_reported_sort)
-        )
+    all_tickets_reported_by_current_user = (
+        Ticket.objects.select_related("queue")
+        .filter(submitter=request.user)
+        .order_by(all_tickets_reported_sort)
+    )
 
     tickets_in_queues = Ticket.objects.filter(
         queue__in=user_queues,

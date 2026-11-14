@@ -1,0 +1,16 @@
+{% load i18n %}
+<div class="mb-3">
+  <small class="text-uppercase text-body-secondary">{% translate "Submitter account" %}</small>
+  <p class="mb-1">
+    {% if account.is_authenticated %}
+      {{ account.get_username }}
+    {% elif creating %}
+      {% translate "Not signed in" %}
+    {% else %}
+      {% translate "No account linked" %}
+    {% endif %}
+  </p>
+  {% if creating %}
+    <div class="form-text">{% translate "Your signed-in account is recorded automatically. The contact email is used for notifications and does not determine ticket ownership." %}</div>
+  {% endif %}
+</div>

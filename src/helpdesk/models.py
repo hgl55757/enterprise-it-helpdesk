@@ -524,6 +524,17 @@ class Ticket(models.Model):
         auto_now=True,
     )
 
+    # 账号身份与通知邮箱分开保存；旧工单、匿名及邮件工单允许暂不关联账号。
+    submitter = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="submitted_tickets",
+        verbose_name=_("Submitter account"),
+        help_text=_("The authenticated user who submitted this ticket."),
+    )
+
     submitter_email = models.EmailField(
         _("Submitter E-Mail"),
         blank=True,
@@ -849,7 +860,7 @@ class Ticket(models.Model):
         return not unresolved_deps.exists()
 
     def get_submitter_userprofile(self) -> User | None:
-        return User.objects.filter(email=self.submitter_email).first()
+        return self.submitter
 
     @staticmethod
     def queue_and_id_from_query(query) -> tuple[str, str]:

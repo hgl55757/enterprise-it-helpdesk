@@ -51,11 +51,14 @@ class TicketAdmin(admin.ModelAdmin):
         "assigned_to",
         "queue",
         "hidden_submitter_email",
+        "submitter",
         "time_spent",
     )
     date_hierarchy = "created"
     list_filter = ("queue", "assigned_to", "status")
     search_fields = ("id", "title")
+    autocomplete_fields = ("submitter",)
+    list_select_related = ("submitter", "assigned_to", "queue")
 
     @admin.display(description=_("Submitter E-Mail"))
     def hidden_submitter_email(self, ticket):

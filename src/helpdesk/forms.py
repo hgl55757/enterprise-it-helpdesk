@@ -115,6 +115,12 @@ class CustomFieldMixin:
 class EditTicketForm(CustomFieldMixin, forms.ModelForm):
     class Meta:
         model = Ticket
+        labels: ClassVar[dict] = {"submitter_email": _("Contact email")}
+        help_texts: ClassVar[dict] = {
+            "submitter_email": _(
+                "Used for notifications; changing this address does not change the submitter account."
+            ),
+        }
         exclude = (
             "created",
             "modified",
@@ -123,6 +129,7 @@ class EditTicketForm(CustomFieldMixin, forms.ModelForm):
             "resolution",
             "last_escalation",
             "assigned_to",
+            "submitter",
         )
 
     class Media:
@@ -470,7 +477,7 @@ class TicketForm(AbstractTicketForm):
 
     submitter_email = forms.EmailField(
         required=False,
-        label=_("Submitter E-Mail Address"),
+        label=_("Contact email"),
         widget=forms.TextInput(attrs={"class": "form-control", "type": "email"}),
         help_text=_(
             "This e-mail address will receive copies of all public "
@@ -521,6 +528,8 @@ class TicketForm(AbstractTicketForm):
         """
 
         ticket, queue = self._create_ticket()
+        # 只信任视图传入的登录用户，不从表单数据读取提交账号。
+        ticket.submitter = user if user and user.is_authenticated else None
         if self.cleaned_data["assigned_to"]:
             try:
                 u = User.objects.get(id=self.cleaned_data["assigned_to"])
@@ -565,8 +574,10 @@ class PublicTicketForm(AbstractTicketForm):
     submitter_email = forms.EmailField(
         widget=forms.TextInput(attrs={"class": "form-control", "type": "email"}),
         required=True,
-        label=_("Your E-Mail Address"),
-        help_text=_("We will e-mail you when your ticket is updated."),
+        label=_("Contact email"),
+        help_text=_(
+            "Required for ticket notifications. This email does not determine the submitter account."
+        ),
     )
 
     def __init__(self, hidden_fields=(), readonly_fields=(), *args, **kwargs):
@@ -629,6 +640,8 @@ class PublicTicketForm(AbstractTicketForm):
         保存并返回 Ticket 对象。
         """
         ticket, queue = self._create_ticket()
+        # 只信任视图传入的登录用户，不从表单数据读取提交账号。
+        ticket.submitter = user if user and user.is_authenticated else None
         if queue.default_owner and not ticket.assigned_to:
             ticket.assigned_to = queue.default_owner
         ticket.save()

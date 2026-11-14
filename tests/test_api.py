@@ -434,6 +434,7 @@ class UserTicketTest(APITestCase):
         ticket_1 = Ticket.objects.create(
             queue=self.queue,
             title="Test 1",
+            submitter=user,
             submitter_email="foo@example.com",
             due_date=timezone.now() + timedelta(days=2),
         )
@@ -441,7 +442,10 @@ class UserTicketTest(APITestCase):
             queue=self.queue, title="Test 2", submitter_email="bar@example.com"
         )
         ticket_3 = Ticket.objects.create(
-            queue=self.queue, title="Test 3", submitter_email="foo@example.com"
+            queue=self.queue,
+            title="Test 3",
+            submitter=user,
+            submitter_email="foo@example.com",
         )
         self.client.force_authenticate(user)
         response = self.client.get("/api/user_tickets/")
@@ -464,7 +468,10 @@ class UserTicketTest(APITestCase):
             username="test2", is_staff=True, email="staff@example.com"
         )
         Ticket.objects.create(
-            queue=self.queue, title="Test 1", submitter_email="staff@example.com"
+            queue=self.queue,
+            title="Test 1",
+            submitter=staff_user,
+            submitter_email="staff@example.com",
         )
         Ticket.objects.create(
             queue=self.queue, title="Test 2", submitter_email="foo@example.com"

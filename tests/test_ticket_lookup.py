@@ -89,6 +89,8 @@ class TestTicketLookupPublicEnabled(TestCase):
         user = User.objects.create_user(
             username="submitter", email=self.ticket.submitter_email
         )
+        self.ticket.submitter = user
+        self.ticket.save(update_fields=["submitter"])
         self.client.force_login(user)
         response = self.client.get(
             reverse("helpdesk:public_view"),

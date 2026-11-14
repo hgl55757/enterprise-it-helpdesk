@@ -68,14 +68,8 @@ class DatatablesTicketSerializer(serializers.ModelSerializer):
 
     def get_assigned_to(self, obj):
         if obj.assigned_to:
-            if obj.assigned_to.get_full_name():
-                return obj.assigned_to.get_full_name()
-            elif obj.assigned_to.email:
-                return obj.assigned_to.email
-            else:
-                return obj.assigned_to.username
-        else:
-            return "None"
+            return obj.assigned_to.get_username()
+        return "None"
 
     def get_submitter(self, obj):
         return obj.submitter_email
