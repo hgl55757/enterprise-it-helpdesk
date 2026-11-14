@@ -1733,3 +1733,12 @@ msgstr "由我处理"
 
 msgid "Reassignment required"
 msgstr "当前账号无法处理，请重新分派"
+
+msgid "Reply"
+msgstr "回复内容"
+
+msgid "Send reply"
+msgstr "提交回复"
+
+msgid "Your reply is visible to you and authorized staff. It does not change the ticket status or resolution."
+msgstr "回复对你和有权限的工作人员可见，不会修改工单状态或解决方案。"

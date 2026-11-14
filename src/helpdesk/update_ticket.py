@@ -271,6 +271,7 @@ def update_ticket(
     new_checklists=None,
     message_id=None,
     customfields_form=None,
+    submitter_reply=False,
 ):
     # 允许在评论中使用受控的 ticket 和 queue 模板上下文。
     context = safe_template_context(ticket)
@@ -310,7 +311,9 @@ def update_ticket(
         title=title,
     )
 
-    if is_helpdesk_staff(user):
+    if is_helpdesk_staff(user) or (
+        submitter_reply and user.is_authenticated and ticket.submitter_id == user.pk
+    ):
         f.user = user
 
     f.public = public
@@ -420,7 +423,8 @@ def update_ticket(
             or (old_status == Ticket.REOPENED_STATUS and bool(comment))
         )
     )
-    if should_update_resolution and public:
+    # 提交人补充说明只新增处理记录，不覆盖工作人员填写的解决方案。
+    if should_update_resolution and public and not submitter_reply:
         ticket.resolution = comment
 
     # 上方可能已修改工单，因此用最新工单重新创建上下文。

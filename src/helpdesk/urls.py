@@ -82,6 +82,11 @@ if helpdesk_settings.HELPDESK_UI_ENABLED:
         path(
             "tickets/<int:ticket_id>/update/", staff.update_ticket_view, name="update"
         ),
+        path(
+            "tickets/<int:ticket_id>/reply/",
+            public.submitter_reply,
+            name="submitter_reply",
+        ),
         path("tickets/<int:ticket_id>/delete/", staff.delete_ticket, name="delete"),
         path("tickets/<int:ticket_id>/hold/", staff.hold_ticket, name="hold"),
         path("tickets/<int:ticket_id>/unhold/", staff.unhold_ticket, name="unhold"),

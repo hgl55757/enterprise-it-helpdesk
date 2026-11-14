@@ -110,11 +110,18 @@
     </ul>
   {% endif %}
   {# 公开评论或解决方案确认表单。 #}
-  <form method="post" action="{% url 'helpdesk:update' ticket.id %}" enctype='multipart/form-data'>
+  <form method="post" action="{% if can_submitter_reply %}{% url 'helpdesk:submitter_reply' ticket.id %}{% else %}{% url 'helpdesk:update' ticket.id %}{% endif %}" enctype='multipart/form-data'>
     {% csrf_token %}
+    {% if can_submitter_reply %}
+      {% if reply_form.errors %}
+        <div class="alert alert-danger" role="alert">{{ reply_form.errors }}</div>
+      {% endif %}
+      <p class="form-text">{% translate "Your reply is visible to you and authorized staff. It does not change the ticket status or resolution." %}</p>
+    {% else %}
     <input type="hidden" name="key" value="{{ key }}" />
     <input type="hidden" name="mail" value="{{ mail }}" />
     <input type="hidden" name="public" value="1" />
+    {% endif %}
 
     {% if preset_replies %}
       <div class="mb-3">
@@ -132,14 +139,17 @@
     {% endif %}
 
     <div class="mb-3">
-      <label class="form-label" for="commentBox">{% translate "Comment / Resolution" %}</label>
-      <textarea class="form-control" rows='8' cols='70' name='comment' id="commentBox"></textarea>
+      <label class="form-label" for="commentBox">{% if can_submitter_reply %}{% translate "Reply" %}{% else %}{% translate "Comment / Resolution" %}{% endif %}</label>
+      <textarea class="form-control" rows='8' cols='70' name='comment' id="commentBox" {% if can_submitter_reply %}required{% endif %}>{{ reply_form.comment.value|default_if_none:"" }}</textarea>
+      {% if not can_submitter_reply %}
       {% url "helpdesk:help_context" as context_help_url %}
       {% blocktranslate %}
         <div class="form-text">You can insert ticket and queue details in your message. For more information, see the <a href='{{ context_help_url }}'>context help page</a>.</div>
 	{% endblocktranslate %}
+      {% endif %}
     </div>
 
+    {% if not can_submitter_reply %}
     {% if not ticket.can_be_resolved %}
       <p class="fw-bold">{% translate "This ticket cannot be resolved or closed until the tickets it depends on are resolved." %}</p>
     {% endif %}
@@ -165,6 +175,7 @@
       </div>
     {% endif %}
 
+    {% endif %}
     {% if helpdesk_settings.HELPDESK_ENABLE_ATTACHMENTS %}
       <p id="ShowFileUploadPara">
         <button class="btn bg-body-tertiary border"
@@ -185,7 +196,7 @@
           </div>
         </div>
     {% endif %}
-    <button class="btn btn-success" type="submit">{% translate "Update This Ticket" %}</button>
+    <button class="btn btn-success" type="submit">{% if can_submitter_reply %}{% translate "Send reply" %}{% else %}{% translate "Update This Ticket" %}{% endif %}</button>
   </form>
 
 

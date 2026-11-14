@@ -9,23 +9,28 @@ from importlib import import_module
 from urllib.parse import quote
 
 from django.conf import settings
+from django.contrib.auth.decorators import login_required
 from django.core.exceptions import (
     ImproperlyConfigured,
     ObjectDoesNotExist,
     PermissionDenied,
+    ValidationError,
 )
+from django.db import transaction
 from django.db.models import Prefetch
 from django.http import HttpRequest, HttpResponse, HttpResponseRedirect
-from django.shortcuts import render
+from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
 from django.utils.translation import gettext as _
 from django.views.decorators.clickjacking import xframe_options_exempt
 from django.views.decorators.csrf import csrf_exempt
+from django.views.decorators.http import require_POST
 from django.views.generic.base import TemplateView
 from django.views.generic.edit import FormView
 
 from helpdesk import settings as helpdesk_settings
 from helpdesk.decorators import is_helpdesk_staff, protect_view
+from helpdesk.forms import SubmitterReplyForm
 from helpdesk.lib import text_is_spam
 from helpdesk.models import Queue, Ticket, TicketChange, UserSettings
 from helpdesk.user import huser_from_request
@@ -255,6 +260,10 @@ class ViewTicket(TemplateView):
             )
             return HttpResponseRedirect(ticket.ticket_url)
 
+        return self.render_ticket(ticket, email, key)
+
+    def render_ticket(self, ticket, email, key, reply_form=None, status=200):
+        """正常查看和回复校验失败时共用页面，仅查询公开处理记录。"""
         followups = (
             ticket.followup_set.public_followups()
             .select_related("user")
@@ -275,9 +284,17 @@ class ViewTicket(TemplateView):
             "ticket": ticket,
             "followups": followups,
             "helpdesk_settings": helpdesk_settings,
-            "next": self.get_next_url(ticket_id),
+            "next": self.get_next_url(ticket.pk),
+            "can_submitter_reply": (
+                self.request.user.is_authenticated
+                and self.request.user.is_active
+                and ticket.submitter_id == self.request.user.pk
+            ),
+            "reply_form": reply_form
+            if reply_form is not None
+            else SubmitterReplyForm(),
         }
-        return self.render_to_response(context)
+        return self.render_to_response(context, status=status)
 
     def get_next_url(self, ticket_id):
         redirect_url = ""
@@ -288,6 +305,53 @@ class ViewTicket(TemplateView):
         elif helpdesk_settings.HELPDESK_NAVIGATION_ENABLED:
             redirect_url = reverse("helpdesk:view", args=[ticket_id])
         return redirect_url
+
+
+@login_required
+@require_POST
+def submitter_reply(request, ticket_id):
+    """登录的提交人回复本人账号关联的工单，不接受管理字段或密钥认领。"""
+    if not request.user.is_active:
+        raise PermissionDenied
+    ticket = get_object_or_404(Ticket, pk=ticket_id, submitter=request.user)
+    form = SubmitterReplyForm(request.POST)
+    if form.is_valid():
+        from helpdesk.update_ticket import update_ticket
+
+        try:
+            with transaction.atomic():
+                # 再次核对归属，避免校验后工单已被重新绑定。
+                ticket = get_object_or_404(
+                    Ticket.objects.select_for_update(),
+                    pk=ticket_id,
+                    submitter=request.user,
+                )
+                update_ticket(
+                    request.user,
+                    ticket,
+                    comment=form.cleaned_data["comment"],
+                    files=(
+                        request.FILES.getlist("attachment")
+                        if helpdesk_settings.HELPDESK_ENABLE_ATTACHMENTS
+                        else None
+                    ),
+                    public=True,
+                    submitter_reply=True,
+                )
+        except ValidationError as error:
+            form.add_error(None, error)
+            ticket.refresh_from_db()
+        else:
+            # 使用账号授权返回详情，不把工单密钥放进新链接。
+            return HttpResponseRedirect(
+                reverse("helpdesk:public_view") + "?ticket=" + str(ticket.pk)
+            )
+
+    view = ViewTicket()
+    view.setup(request)
+    return view.render_ticket(
+        ticket, ticket.submitter_email or "", "", reply_form=form, status=400
+    )
 
 
 class MyTickets(TemplateView):

@@ -112,6 +112,16 @@ class CustomFieldMixin:
         self.fields[f"custom_{field.name}"] = fieldclass(**instanceargs)
 
 
+class SubmitterReplyForm(forms.Form):
+    """提交人只能输入回复内容；管理字段不会进入 cleaned_data。"""
+
+    comment = forms.CharField(
+        label=_("Reply"),
+        strip=True,
+        widget=forms.Textarea,
+    )
+
+
 class EditTicketForm(CustomFieldMixin, forms.ModelForm):
     class Meta:
         model = Ticket
