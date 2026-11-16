@@ -66,7 +66,15 @@ class TicketAdmin(admin.ModelAdmin):
     list_filter = ("queue", "assigned_to", "status")
     search_fields = ("id", "title")
     autocomplete_fields = ("submitter",)
-    list_select_related = ("submitter", "assigned_to", "queue")
+    readonly_fields = ("created_by", "requester_department", "asset")
+    list_select_related = (
+        "submitter",
+        "assigned_to",
+        "queue",
+        "created_by",
+        "requester_department",
+        "asset",
+    )
 
     def formfield_for_foreignkey(self, db_field, request, **kwargs):
         if db_field.name == "assigned_to":

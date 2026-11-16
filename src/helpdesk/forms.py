@@ -17,6 +17,7 @@ from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
 from helpdesk import settings as helpdesk_settings
+from helpdesk.decorators import is_helpdesk_staff
 from helpdesk.lib import (
     convert_value,
     get_assignable_users,
@@ -48,6 +49,7 @@ from helpdesk.signals import new_ticket_done
 from helpdesk.update_ticket import create_ticket_backlinks
 from helpdesk.user import HelpdeskUser
 from helpdesk.validators import validate_file_extension
+from itservice.services import reportable_assets, set_ticket_origin
 
 if helpdesk_settings.HELPDESK_KB_ENABLED:
     from helpdesk.models import KBItem
@@ -141,6 +143,7 @@ class EditTicketForm(CustomFieldMixin, forms.ModelForm):
             "last_escalation",
             "assigned_to",
             "submitter",
+            "asset",  # 设备关联待专用表单加入范围校验后开放。
         )
 
     class Media:
@@ -375,8 +378,44 @@ class AbstractTicketForm(CustomFieldMixin, forms.Form):
     class Media:
         js = ("helpdesk/js/init_due_date.js", "helpdesk/js/init_datetime_classes.js")
 
-    def __init__(self, kbcategory=None, *args, **kwargs):
+    def __init__(
+        self, kbcategory=None, *args, actor=None, business_create=False, **kwargs
+    ):
+        self.actor = actor
+        self.business_create = business_create
         super().__init__(*args, **kwargs)
+        if business_create and actor and actor.is_authenticated:
+            requester = actor
+            if is_helpdesk_staff(actor):
+                self.fields["requester"] = forms.ModelChoiceField(
+                    queryset=User.objects.filter(is_active=True).order_by(
+                        User.USERNAME_FIELD
+                    ),
+                    required=False,
+                    label="实际请求人（代报对象）",
+                    help_text="留空表示为自己提交；代报后请核对联系邮箱，系统另行记录你是操作创建者。",
+                    widget=forms.Select(attrs={"class": "form-select"}),
+                )
+                raw = (
+                    self.data.get("requester")
+                    if self.is_bound
+                    else self.initial.get("requester")
+                )
+                if raw:
+                    try:
+                        requester = User.objects.filter(
+                            pk=int(raw), is_active=True
+                        ).first()
+                    except (TypeError, ValueError):
+                        requester = None
+            self.fields["asset"] = forms.ModelChoiceField(
+                queryset=reportable_assets(requester),
+                required=False,
+                label="报修设备",
+                empty_label="不关联设备",
+                help_text="可选本人设备或本部门公用设备；代报时按实际请求人的范围选择。",
+                widget=forms.Select(attrs={"class": "form-select"}),
+            )
         if helpdesk_settings.HELPDESK_KB_ENABLED and kbcategory:
             self.fields["kbitem"] = forms.ChoiceField(
                 widget=forms.Select(attrs={"class": "form-control"}),
@@ -404,6 +443,23 @@ class AbstractTicketForm(CustomFieldMixin, forms.Form):
             }
 
             self.customfield_to_field(field, instanceargs)
+
+    def _set_business_submission(self, ticket, creator):
+        requester = self.cleaned_data.get("requester") if self.business_create else None
+        if requester and not is_helpdesk_staff(creator):
+            raise ValidationError("无权替其他账号提交工单。")
+        if self.actor and creator and self.actor.pk != creator.pk:
+            raise ValidationError("创建账号与表单身份不一致。")
+        if requester:
+            requester = User.objects.get(pk=requester.pk, is_active=True)
+        else:
+            requester = creator if creator and creator.is_authenticated else None
+        asset = self.cleaned_data.get("asset") if self.business_create else None
+        if asset and not reportable_assets(requester).filter(pk=asset.pk).exists():
+            raise ValidationError("设备归属或状态已改变，请刷新后重新选择。")
+        ticket.submitter = requester
+        ticket.asset = asset
+        set_ticket_origin(ticket, creator)
 
     def _get_queue(self):
         # 公开提交表单会重新定义这一处理流程。
@@ -553,7 +609,7 @@ class TicketForm(AbstractTicketForm):
 
         ticket, queue = self._create_ticket()
         # 只信任视图传入的登录用户，不从表单数据读取提交账号。
-        ticket.submitter = user if user and user.is_authenticated else None
+        self._set_business_submission(ticket, user)
         if self.cleaned_data["assigned_to"]:
             try:
                 u = User.objects.get(id=self.cleaned_data["assigned_to"])
@@ -674,7 +730,7 @@ class PublicTicketForm(AbstractTicketForm):
         """
         ticket, queue = self._create_ticket()
         # 只信任视图传入的登录用户，不从表单数据读取提交账号。
-        ticket.submitter = user if user and user.is_authenticated else None
+        self._set_business_submission(ticket, user)
         if queue.default_owner and not ticket.assigned_to:
             ticket.assigned_to = validate_ticket_owner(queue.default_owner)
         ticket.save()

@@ -158,6 +158,9 @@
           {% endif %}
         </div>
       </div>
+      <div class="col"><small class="text-uppercase text-body-secondary">操作创建者</small><p>{{ ticket.created_by.get_username|default:"历史来源未记录" }}</p></div>
+      <div class="col"><small class="text-uppercase text-body-secondary">报修设备</small><p>{% if ticket.asset %}<a href="{% url 'helpdesk:itservice:asset_detail' ticket.asset.pk %}">{{ ticket.asset }}</a>{% else %}未关联设备{% endif %}</p></div>
+      <div class="col"><small class="text-uppercase text-body-secondary">创建时请求人部门</small><p>{{ ticket.requester_department.name|default:"未记录" }}</p></div>
       {% if helpdesk_settings.HELPDESK_ENABLE_TIME_SPENT_ON_TICKET %}
         <div class="col">
           <small class="text-uppercase text-body-secondary">{% translate "Time spent" %}</small>

@@ -1,6 +1,6 @@
 {% load i18n %}
 <div class="mb-3">
-  <small class="text-uppercase text-body-secondary">{% translate "Submitter account" %}</small>
+  <small class="text-uppercase text-body-secondary">{% if creating %}操作创建账号{% else %}{% translate "Submitter account" %}{% endif %}</small>
   <p class="mb-1">
     {% if account.is_authenticated %}
       {{ account.get_username }}
@@ -11,9 +11,9 @@
     {% endif %}
   </p>
   {% if creating %}
-    <div class="form-text">{% translate "Your signed-in account is recorded automatically. The contact email is used for notifications and does not determine ticket ownership." %}</div>
+    <div class="form-text">系统自动记录操作创建者。实际请求人默认为你；联系邮箱用于通知，不会自动决定请求账号。</div>
     {% if account.is_staff %}
-      <div class="form-text">{% translate "Creating a ticket records your own account. To report for another user, ask an administrator to verify and link the requester." %}</div>
+      <div class="form-text">如需代报，请在表单中明确选择实际请求人，并核对设备和联系邮箱。</div>
     {% endif %}
   {% endif %}
 </div>

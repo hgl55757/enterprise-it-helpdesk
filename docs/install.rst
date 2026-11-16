@@ -70,6 +70,7 @@ errors with trying to create User settings.
             'rest_framework',  # required for the API
             'django_cleanup.apps.CleanupConfig',  # Remove this if you do NOT want to delete files on the file system when the associated record is deleted in the database
             'helpdesk',  # This is us!
+            'itservice.apps.ITServiceConfig',  # Required by this repository's enterprise extension
         )
 
    - Enable or disable Teams based ticket assignment by setting the boolean flag named

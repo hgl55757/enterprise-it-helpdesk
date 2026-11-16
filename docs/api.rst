@@ -135,3 +135,16 @@ DELETE
 
 Accessing the endpoint ``/api/tickets/<ticket-id>`` with a **DELETE** request will let you delete the ticket you
 provided the ID.
+
+
+Enterprise extension in this repository
+---------------------------------------
+
+Ticket creation also accepts optional ``requester`` (an active user ID for
+staff-assisted reporting) and ``asset`` (an asset ID reportable by that requester).
+The caller remains the recorded ``created_by`` user. ``requester_department``
+is populated from the requester's business profile at creation; both origin
+fields are read-only. ``requester`` is a write-only input, not an email lookup.
+Normal ticket permissions still apply. The update API does not permit changing
+the existing requester or asset; these corrections require a separately audited
+workflow. Existing notification email and secret-link behavior remains intact.

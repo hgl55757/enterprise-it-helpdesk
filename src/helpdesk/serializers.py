@@ -3,6 +3,8 @@ from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework import serializers
 from rest_framework.exceptions import ValidationError
 
+from itservice.services import reportable_assets
+
 from .forms import TicketForm
 from .lib import format_time_spent, validate_ticket_owner
 from .models import CustomField, FollowUp, FollowUpAttachment, Ticket
@@ -235,6 +237,28 @@ class PublicTicketListingSerializer(BaseTicketSerializer):
 
 
 class TicketSerializer(BaseTicketSerializer):
+    requester = serializers.PrimaryKeyRelatedField(
+        queryset=get_user_model().objects.filter(is_active=True),
+        required=False,
+        allow_null=True,
+        write_only=True,
+    )
+
+    def validate(self, attrs):
+        attrs = super().validate(attrs)
+        if self.instance:
+            if "requester" in attrs or (
+                "asset" in attrs and attrs["asset"] != self.instance.asset
+            ):
+                raise ValidationError(
+                    "本接口暂不支持更换已有工单的请求人或设备，请使用受控纠错流程。"
+                )
+        elif attrs.get("asset"):
+            requester = attrs.get("requester") or self.context["request"].user
+            if not reportable_assets(requester).filter(pk=attrs["asset"].pk).exists():
+                raise ValidationError({"asset": "该设备不在实际请求人可报修范围内。"})
+        return attrs
+
     def validate_assigned_to(self, value):
         try:
             return validate_ticket_owner(value)
@@ -261,7 +285,12 @@ class TicketSerializer(BaseTicketSerializer):
             "merged_to",
             "attachment",
             "followup_set",
+            "requester",
+            "asset",
+            "created_by",
+            "requester_department",
         )
+        read_only_fields = ("created_by", "requester_department")
 
     def create(self, validated_data):
         """
@@ -273,6 +302,10 @@ class TicketSerializer(BaseTicketSerializer):
         data["body"] = data["description"]
         # TicketForm 的外键参数需要 ID，而不是模型实例。
         data["queue"] = data["queue"].id
+        if data.get("requester"):
+            data["requester"] = data["requester"].pk
+        if data.get("asset"):
+            data["asset"] = data["asset"].pk
         if data.get("assigned_to"):
             data["assigned_to"] = data["assigned_to"].id
         if data.get("merged_to"):
@@ -280,7 +313,13 @@ class TicketSerializer(BaseTicketSerializer):
 
         files = {"attachment": data.pop("attachment", None)}
 
-        ticket_form = TicketForm(data=data, files=files, queue_choices=queue_choices)
+        ticket_form = TicketForm(
+            data=data,
+            files=files,
+            queue_choices=queue_choices,
+            actor=self.context["request"].user,
+            business_create=True,
+        )
         if ticket_form.is_valid():
             ticket = ticket_form.save(user=self.context["request"].user)
             ticket.set_custom_field_values()

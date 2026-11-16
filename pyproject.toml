@@ -151,10 +151,11 @@ indent_size=2
 
 [tool.coverage.run]
 branch = true
-source = ["src/helpdesk"]
+source = ["src/helpdesk", "src/itservice"]
 dynamic_context = "test_function"
 omit = [
     "*/helpdesk/migrations/*",
+    "*/itservice/migrations/*",
     # 排除单个文件。
     # "main/asgi.py",
 ]

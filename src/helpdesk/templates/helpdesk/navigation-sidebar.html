@@ -113,4 +113,9 @@
       </li>
     {% endif %}
   {% endif %}
+  {% if user.is_authenticated %}
+    <li class="nav-item{% if '/business/assets/' in request.path %} active{% endif %}">
+      <a class="nav-link" href="{% url 'helpdesk:itservice:asset_list' %}"><i class="fas fa-fw fa-laptop"></i><span>设备与报修</span></a>
+    </li>
+  {% endif %}
 </ul>

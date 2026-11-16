@@ -63,6 +63,7 @@ urlpatterns = []
 
 if helpdesk_settings.HELPDESK_UI_ENABLED:
     urlpatterns += [
+        path("business/", include("itservice.urls", namespace="itservice")),
         path("dashboard/", staff.dashboard, name="dashboard"),
         path("tickets/", staff.ticket_list, name="list"),
         path("tickets/update/", staff.mass_update, name="mass_update"),

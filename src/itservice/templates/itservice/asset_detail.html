@@ -1,0 +1,17 @@
+{% extends "helpdesk/base.html" %}
+{% block helpdesk_title %}{{ asset.asset_code }} · 设备详情{% endblock %}
+{% block helpdesk_breadcrumb %}<li class="breadcrumb-item"><a href="{% url 'helpdesk:itservice:asset_list' %}">设备与报修</a></li><li class="breadcrumb-item active">{{ asset.asset_code }}</li>{% endblock %}
+{% block helpdesk_body %}
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-3"><div><h2>{{ asset.name }}</h2><p class="text-body-secondary mb-0">{{ asset.asset_code }} · {{ asset.get_status_display }}</p></div>
+{% if can_report %}<a class="btn btn-primary" href="{% url 'helpdesk:submit' %}?asset={{ asset.pk }}">为此设备报修</a>{% endif %}</div>
+<div class="card mb-4"><div class="card-body"><dl class="row mb-0">
+  <dt class="col-sm-3">设备类型</dt><dd class="col-sm-9">{{ asset.get_asset_type_display }}</dd>
+  <dt class="col-sm-3">品牌 / 型号</dt><dd class="col-sm-9">{{ asset.brand|default:"—" }} / {{ asset.model|default:"—" }}</dd>
+  <dt class="col-sm-3">管理部门</dt><dd class="col-sm-9">{{ asset.department.name }}</dd>
+  <dt class="col-sm-3">使用方式</dt><dd class="col-sm-9">{{ asset.get_usage_type_display }}</dd>
+  {% if user.is_superuser %}<dt class="col-sm-3">管理备注</dt><dd class="col-sm-9">{{ asset.notes|default:"—"|linebreaksbr }}</dd>{% endif %}
+</dl></div></div>
+<h3 class="fs-5">有权查看的报修记录</h3><p class="text-body-secondary">同一公用设备的其他员工工单不会因此自动对你开放。</p>
+<div class="card"><div class="table-responsive"><table class="table mb-0"><thead><tr><th>工单</th><th>标题</th><th>状态</th><th>提交时间</th></tr></thead>
+<tbody>{% for ticket,url in ticket_rows %}<tr><td>{{ ticket.id }}</td><td><a href="{{ url }}">{{ ticket.title }}</a></td><td>{{ ticket.get_status }}</td><td>{{ ticket.created|date:"Y-m-d H:i" }}</td></tr>{% empty %}<tr><td colspan="4" class="text-body-secondary py-3">暂无你有权查看的报修记录。</td></tr>{% endfor %}</tbody></table></div></div>
+{% endblock %}

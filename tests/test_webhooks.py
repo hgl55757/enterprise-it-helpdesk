@@ -168,8 +168,10 @@ class WebhookTest(APITestCase):
         self.assertEqual(
             sorted(serializer.fields.keys()),
             [
+                "asset",
                 "assigned_to",
                 "attachment",
+                "created_by",
                 "custom_my_custom_field",
                 "description",
                 "due_date",
@@ -179,6 +181,8 @@ class WebhookTest(APITestCase):
                 "on_hold",
                 "priority",
                 "queue",
+                "requester",
+                "requester_department",
                 "resolution",
                 "status",
                 "submitter_email",

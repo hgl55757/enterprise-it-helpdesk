@@ -62,6 +62,7 @@
 
 {% block helpdesk_js %}
     {{ form.media.js }}
+    {% include "itservice/business_fields_js.html" %}
     <script>
         // 监听任意文件输入框的变化，
         // 触发事件更新输入框显示文字。

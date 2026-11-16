@@ -535,6 +535,34 @@ class Ticket(models.Model):
         help_text=_("The authenticated user who submitted this ticket."),
     )
 
+    # 可空扩展兼容旧工单；业务部门与支持队列是两个独立概念。
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        verbose_name=_("Created by"),
+        on_delete=models.PROTECT,
+        related_name="created_helpdesk_tickets",
+        null=True,
+        blank=True,
+        editable=False,
+    )
+    asset = models.ForeignKey(
+        "itservice.Asset",
+        verbose_name=_("Reported asset"),
+        on_delete=models.PROTECT,
+        related_name="tickets",
+        null=True,
+        blank=True,
+    )
+    requester_department = models.ForeignKey(
+        "itservice.Department",
+        verbose_name=_("Requester department at creation"),
+        on_delete=models.PROTECT,
+        related_name="reported_tickets",
+        null=True,
+        blank=True,
+        editable=False,
+    )
+
     submitter_email = models.EmailField(
         _("Submitter E-Mail"),
         blank=True,

@@ -46,6 +46,7 @@ INSTALLED_APPS = [
     "django.contrib.sites",
     "django.contrib.humanize",
     "helpdesk",  # 注册本项目的应用。
+    "itservice.apps.ITServiceConfig",  # 企业资料与设备扩展。
     "rest_framework",  # API 所需的应用。
 ]
 if HELPDESK_TEAMS_MODE_ENABLED:

@@ -319,6 +319,9 @@ class TicketTest(APITestCase):
                 "priority": 4,
                 "due_date": None,
                 "merged_to": None,
+                "asset": None,
+                "created_by": staff_user.pk,
+                "requester_department": None,
                 "followup_set": [
                     {
                         "id": 1,

@@ -28,6 +28,7 @@
       </div>
     </div>
   {% endif %}
+  {% if ticket.asset %}<p><span class="text-body-secondary">报修设备：</span>{{ ticket.asset }}</p>{% endif %}
   {# 工单详情。 #}
   <div class="row row-cols-1 row-cols-sm-2 row-cols-md-3 row-cols-lg-4 g-3">
     <div class="col">

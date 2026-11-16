@@ -25,6 +25,7 @@ INSTALLED_APPS = (
     "django.contrib.staticfiles",
     "rest_framework",
     "helpdesk",
+    "itservice.apps.ITServiceConfig",
 )
 
 MIDDLEWARE = [

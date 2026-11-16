@@ -19,7 +19,15 @@ class AbstractCreateTicketMixin:
         ):
             initial_data["submitter_email"] = u.email
 
-        query_param_fields = ["submitter_email", "title", "body", "queue", "kbitem"]
+        query_param_fields = [
+            "submitter_email",
+            "title",
+            "body",
+            "queue",
+            "kbitem",
+            "asset",
+            "requester",
+        ]
         custom_fields = [
             f"custom_{f.name}" for f in CustomField.objects.filter(staff_only=False)
         ]

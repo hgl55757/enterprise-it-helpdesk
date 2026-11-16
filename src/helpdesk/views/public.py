@@ -47,6 +47,8 @@ def create_ticket(request, *args, **kwargs):
 
 
 class BaseCreateTicketView(abstract_views.AbstractCreateTicketMixin, FormView):
+    enable_business_fields = True
+
     def get_form_class(self):
         try:
             the_module, the_form_class = (
@@ -110,6 +112,8 @@ class BaseCreateTicketView(abstract_views.AbstractCreateTicketMixin, FormView):
             kwargs["hidden_fields"] = self.request.GET.get("_hide_fields_", "").split(
                 ","
             )
+        kwargs["actor"] = self.request.user
+        kwargs["business_create"] = self.enable_business_fields
         kwargs["readonly_fields"] = self.request.GET.get("_readonly_fields_", "").split(
             ","
         )
@@ -139,6 +143,8 @@ class BaseCreateTicketView(abstract_views.AbstractCreateTicketMixin, FormView):
 
 
 class CreateTicketIframeView(BaseCreateTicketView):
+    # iframe 保留原匿名兼容用途，不扩展到免 CSRF 的代报或设备关联。
+    enable_business_fields = False
     template_name = "helpdesk/public_create_ticket_iframe.html"
 
     @csrf_exempt

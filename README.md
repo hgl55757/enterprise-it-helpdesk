@@ -2,7 +2,9 @@
 
 基于 [django-helpdesk](https://github.com/django-helpdesk/django-helpdesk) 改造的 Python 学习与企业工单实践项目。
 
-当前版本作为开始业务修复前的基线，已完成本地运行、中文界面补充、中文代码注释和 Windows 静态资源构建脚本。工单权限、提交人关联及私有评论可见性等问题仍需按开发路线逐项改进；此版本不表示这些问题已经修复。
+已完成账号提交人关联、私有评论保护、提交人回复、分派资格校验、附件错误清理及领取/关闭的 POST 保护。企业扩展 `itservice` 提供部门、员工资料、设备档案、设备报修选择、工作人员代报和按工单权限过滤的维修历史。
+
+新功能不会替旧工单猜测设备、部门或创建者。现有工作人员协作与合法跨组分派继续保留；统一状态动作、直接重开及后续 SLA 等仍按开发路线推进，不能将已有测试通过视为全部业务功能已完成。
 
 ## 本地运行
 
@@ -15,12 +17,28 @@ corepack.cmd yarn install
 .\.venv\Scripts\python.exe build_static.py
 .\.venv\Scripts\python.exe manage.py migrate
 .\.venv\Scripts\python.exe manage.py createsuperuser
-.\.venv\Scripts\python.exe manage.py runserver 8080
+.\.venv\Scripts\python.exe manage.py runserver localhost:8000
 ```
 
 已有虚拟环境及数据库时，无需重复初始化。演示默认使用 SQLite，后续计划引入 PostgreSQL 等企业场景所需组件。
 
 中文翻译维护说明见 `demodesk/locale/README.md`；原项目完整说明见 `README.rst`。
+
+## 企业资料与设备
+
+本仓库的 `INSTALLED_APPS` 必须同时注册 `helpdesk` 和 `itservice.apps.ITServiceConfig`；本地、测试及 Docker 示例已同步。企业模型独立于上游，用户界面继续沿用 Django 模板。
+
+1. 使用系统管理员登录，从侧栏“设备与报修”进入维护入口，依次建立业务部门、员工资料和设备。
+2. 员工创建工单时，可选本人设备、本部门公用设备；不选设备仍可报修。
+3. 工作人员创建工单时，可明确选择“实际请求人（代报对象）”；系统记录该请求人、实际创建者及请求人部门快照。请单独核对通知邮箱。
+4. 设备维修历史只显示当前账号有权访问的工单。设备部门与 IT 支持队列不等同，不能据此浏览他人报修记录。
+5. 旧工单的新增字段为空，新迁移不创建演示资产、不回填未经核实的历史关系。管理员仅查看来源快照；现有工单的请求人/设备纠错暂不通过普通编辑或 API 开放。
+
+业务扩展回归测试：
+
+```powershell
+.\.venv\Scripts\python.exe -X utf8 quicktest.py tests.test_business_models tests.test_business_workflows -v 2
+```
 
 ## 版本控制
 

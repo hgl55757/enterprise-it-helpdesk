@@ -1766,3 +1766,12 @@ msgstr "回复会显示在本工单中，并可能通过邮件发送给通知收
 
 msgid "Creating a ticket records your own account. To report for another user, ask an administrator to verify and link the requester."
 msgstr "当前创建会记录你自己的账号。如需替他人报修，请由管理员核对并关联实际请求人。"
+
+msgid "Created by"
+msgstr "操作创建者"
+
+msgid "Reported asset"
+msgstr "报修设备"
+
+msgid "Requester department at creation"
+msgstr "创建时请求人部门"

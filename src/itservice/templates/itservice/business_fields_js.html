@@ -1,0 +1,32 @@
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  const requester = document.getElementById('id_requester');
+  const asset = document.getElementById('id_asset');
+  if (!requester || !asset) return;
+  let sequence = 0;
+  const hint = document.createElement('div');
+  hint.className = 'form-text';
+  hint.setAttribute('role', 'status');
+  asset.insertAdjacentElement('afterend', hint);
+  requester.addEventListener('change', async function () {
+    const current = ++sequence;
+    asset.replaceChildren(new Option('不关联设备', ''));
+    asset.disabled = true;
+    hint.textContent = '正在加载实际请求人可报修的设备，请同时核对联系邮箱。';
+    try {
+      const url = new URL('{% url "helpdesk:itservice:asset_options" %}', location.origin);
+      if (requester.value) url.searchParams.set('requester', requester.value);
+      const response = await fetch(url, {credentials: 'same-origin'});
+      if (!response.ok) throw new Error('options');
+      const data = await response.json();
+      if (current !== sequence) return;
+      for (const item of data.assets) asset.add(new Option(item.label, item.id));
+      hint.textContent = data.assets.length ? '已按实际请求人更新设备范围，请重新选择。' : '该请求人暂无可关联设备，仍可提交普通工单。';
+    } catch (error) {
+      if (current === sequence) hint.textContent = '设备加载失败，可刷新重试或先提交不关联设备的工单。';
+    } finally {
+      if (current === sequence) asset.disabled = false;
+    }
+  });
+});
+</script>

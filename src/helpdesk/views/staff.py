@@ -1484,6 +1484,8 @@ class CreateTicketView(
     def get_form_kwargs(self):
         kwargs = super().get_form_kwargs()
         kwargs["queue_choices"] = get_user_queues(self.request.user)
+        kwargs["actor"] = self.request.user
+        kwargs["business_create"] = True
         return kwargs
 
     def form_valid(self, form):
