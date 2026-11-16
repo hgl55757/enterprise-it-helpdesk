@@ -501,6 +501,7 @@ class TicketActionsTestCase(TestCase):
             "priority": ticket.priority,
             "comment": comment_string,
             "queue": str(new_queue.id),
+            "queue_change_reason": "Specialist queue required",
         }
         self.client.post(
             reverse("helpdesk:update", kwargs={"ticket_id": ticket_id}), post_data
@@ -511,12 +512,13 @@ class TicketActionsTestCase(TestCase):
         self.assertEqual(ticket.queue, new_queue)
 
         # 工单变更记录已保存。
-        latest_fup = ticket.followup_set.latest("date")
-        latest_ticketchange = latest_fup.ticketchange_set.latest("id")
-        self.assertEqual(latest_ticketchange.field, _("Queue"))
+        audit = ticket.followup_set.get(title="工单转队列")
+        latest_ticketchange = audit.ticketchange_set.get(field=_("Queue"))
         self.assertEqual(int(latest_ticketchange.old_value), self.queue_public.id)
         self.assertEqual(int(latest_ticketchange.new_value), new_queue.id)
-        self.assertEqual(latest_fup.comment, comment_string)
+        self.assertFalse(audit.public)
+        self.assertEqual(audit.comment, "Specialist queue required")
+        self.assertTrue(ticket.followup_set.filter(comment=comment_string).exists())
 
     def test_update_ticket_with_custom_fields(self):
         """

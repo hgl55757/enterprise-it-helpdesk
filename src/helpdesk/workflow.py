@@ -60,3 +60,27 @@ def validate_owner_change(ticket, actor, owner, reason="", expected_owner=None):
             raise ValidationError(
                 _("Enter a handoff reason before taking over another handler's ticket.")
             )
+
+
+def validate_queue_change(ticket, actor, target, reason=""):
+    """公开提交资格只允许新建，转移已有工单须实际队列访问资格。"""
+    from .models import Queue
+    from .user import HelpdeskUser
+
+    try:
+        target_id = int(target)
+    except (TypeError, ValueError):
+        raise ValidationError("请选择有效的目标队列。") from None
+    if target_id in (-1, ticket.queue_id):
+        return ticket.queue_id
+    huser = HelpdeskUser(actor)
+    if not huser.can_access_ticket(ticket):
+        raise ValidationError("无权转移此工单。")
+    destination = Queue.objects.filter(pk=target_id).first()
+    if destination is None or not huser.can_access_queue(destination):
+        raise ValidationError(
+            "无权将已有工单转入该队列；允许公开提交不代表有转入权限。"
+        )
+    if not isinstance(reason, str) or not reason.strip():
+        raise ValidationError("转队列时请填写原因，并核对处理人是否需要调整。")
+    return target_id

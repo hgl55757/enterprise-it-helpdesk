@@ -13,7 +13,7 @@ from rest_framework.permissions import (
 from rest_framework.viewsets import GenericViewSet
 
 from helpdesk import settings as helpdesk_settings
-from helpdesk.models import FollowUp, FollowUpAttachment, Ticket
+from helpdesk.models import FollowUp, FollowUpAttachment, Queue, Ticket
 from helpdesk.serializers import (
     FollowUpAttachmentSerializer,
     FollowUpSerializer,
@@ -103,10 +103,15 @@ class TicketViewSet(viewsets.ModelViewSet):
 
     def get_serializer(self, *args, **kwargs):
         serializer = super().get_serializer(*args, **kwargs)
-        # 防止在未授权队列中创建工单，或将工单移动到该队列。
-        restrict_relation(
-            serializer, "queue", HelpdeskUser(self.request.user).get_queues()
-        )
+        # 新建沿用公开提交选择；已有工单转队列另由统一动作验证实际访问权。
+        huser = HelpdeskUser(self.request.user)
+        queues = huser.get_queues()
+        if isinstance(serializer.instance, Ticket):
+            # 本人分派带来的单张工单访问权允许保留其现有队列，不授予转入其他队列资格。
+            ids = [queue.pk for queue in huser.accessible_queues()]
+            ids.append(serializer.instance.queue_id)
+            queues = Queue.objects.filter(pk__in=ids)
+        restrict_relation(serializer, "queue", queues)
         # merged_to 指向另一张工单，也可能跨越权限边界；若不限制，用户可将自己的工单关联到无权访问的工单，确认其存在并写入引用。
         restrict_relation(
             serializer,

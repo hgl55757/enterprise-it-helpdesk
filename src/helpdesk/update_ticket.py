@@ -1,4 +1,5 @@
 import re
+from datetime import timedelta
 
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
@@ -25,6 +26,7 @@ from helpdesk.user import HelpdeskUser
 from helpdesk.workflow import (
     WorkflowConflict,
     validate_owner_change,
+    validate_queue_change,
     validate_resolution_details,
     validate_status_change,
 )
@@ -286,11 +288,13 @@ def update_ticket(
     submitter_reply=False,
     handoff_reason="",
     expected_owner=None,
+    queue_change_reason="",
 ):
     # 先校验，再写记录；核心锁使受控接手与更新处于同一事务。
     actual = Ticket.objects.select_for_update().get(pk=ticket.pk)
     if (
-        actual.assigned_to_id != ticket.assigned_to_id
+        actual.queue_id != ticket.queue_id
+        or actual.assigned_to_id != ticket.assigned_to_id
         or actual.status != ticket.status
         or actual.modified != ticket.modified
     ):
@@ -301,6 +305,7 @@ def update_ticket(
         ticket, ticket.status if new_status is None else new_status
     )
     validate_owner_change(ticket, user, owner, handoff_reason, expected_owner)
+    queue = validate_queue_change(ticket, user, queue, queue_change_reason)
     # 允许在评论中使用受控的 ticket 和 queue 模板上下文。
     context = safe_template_context(ticket)
     if title is None:
@@ -420,7 +425,20 @@ def update_ticket(
         ticket.priority = priority
 
     if queue != ticket.queue.id:
-        f.ticketchange_set.create(
+        # 转组原因独立内部保存，不能因同次回复公开而进入员工页面或邮件正文。
+        queue_audit = FollowUp(
+            ticket=ticket,
+            user=user,
+            public=False,
+            title="工单转队列",
+            comment=queue_change_reason.strip(),
+            date=f.date,
+            time_spent=timedelta(0),
+        )
+        # 同一次动作的内部说明不再计一份工时。FollowUp.save() 会对零值
+        # 自动计时，因此直接插入这条审计；主回复 f 已负责更新时间及工时。
+        FollowUp.objects.bulk_create([queue_audit])
+        queue_audit.ticketchange_set.create(
             field=_("Queue"),
             old_value=ticket.queue.id,
             new_value=queue,

@@ -1,3 +1,5 @@
+from copy import copy
+
 from django.contrib.auth import get_user_model, password_validation
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
@@ -14,6 +16,7 @@ from .user import HelpdeskUser
 from .workflow import (
     WorkflowConflict,
     validate_owner_change,
+    validate_queue_change,
     validate_resolution_details,
     validate_status_change,
 )
@@ -265,6 +268,13 @@ class TicketAPIConflict(APIException):
 
 
 class TicketSerializer(BaseTicketSerializer):
+    queue_change_reason = serializers.CharField(
+        required=False, allow_blank=True, write_only=True
+    )
+    hold_reason = serializers.CharField(
+        required=False, allow_blank=True, write_only=True
+    )
+
     handoff_reason = serializers.CharField(
         required=False, allow_blank=True, write_only=True
     )
@@ -296,6 +306,20 @@ class TicketSerializer(BaseTicketSerializer):
             try:
                 validate_status_change(
                     self.instance, attrs.get("status", self.instance.status)
+                )
+                from .ticket_hold import validate_hold_change
+
+                prospective = copy(self.instance)
+                prospective.status = attrs.get("status", self.instance.status)
+                if "on_hold" in attrs:
+                    validate_hold_change(
+                        prospective, attrs["on_hold"], attrs.get("hold_reason", "")
+                    )
+                validate_queue_change(
+                    self.instance,
+                    self.context["request"].user,
+                    attrs.get("queue", self.instance.queue).pk,
+                    attrs.get("queue_change_reason", ""),
                 )
                 validate_resolution_details(
                     self.instance,
@@ -346,6 +370,8 @@ class TicketSerializer(BaseTicketSerializer):
             "asset",
             "created_by",
             "requester_department",
+            "queue_change_reason",
+            "hold_reason",
             "handoff_reason",
             "expected_owner",
         )
@@ -389,12 +415,17 @@ class TicketSerializer(BaseTicketSerializer):
     @transaction.atomic
     def update(self, instance, validated_data):
         reason = validated_data.pop("handoff_reason", "")
+        queue_reason = validated_data.pop("queue_change_reason", "")
+        hold_reason = validated_data.pop("hold_reason", "")
         expected_owner = validated_data.pop("expected_owner", None)
         ticket = Ticket.objects.select_for_update().get(pk=instance.pk)
         if not HelpdeskUser(self.context["request"].user).can_access_ticket(ticket):
             from django.core.exceptions import PermissionDenied
 
             raise PermissionDenied
+        target_queue = validated_data.get("queue", ticket.queue)
+        if "queue" in validated_data and ticket.queue_id != instance.queue_id:
+            raise TicketAPIConflict()
         target = validated_data.get("status", ticket.status)
         owner = validated_data.get("assigned_to", ticket.assigned_to)
         owner_id = owner.pk if owner else 0
@@ -408,7 +439,14 @@ class TicketSerializer(BaseTicketSerializer):
             validate_owner_change(
                 ticket, self.context["request"].user, owner_id, reason, expected_owner
             )
-            if target != ticket.status or owner_id != (ticket.assigned_to_id or 0):
+            validate_queue_change(
+                ticket, self.context["request"].user, target_queue.pk, queue_reason
+            )
+            if (
+                target != ticket.status
+                or owner_id != (ticket.assigned_to_id or 0)
+                or target_queue.pk != ticket.queue_id
+            ):
                 update_ticket(
                     self.context["request"].user,
                     ticket,
@@ -418,9 +456,21 @@ class TicketSerializer(BaseTicketSerializer):
                     public=False,
                     handoff_reason=reason,
                     expected_owner=expected_owner,
+                    queue=target_queue.pk,
+                    queue_change_reason=queue_reason,
                 )
                 validated_data.pop("status", None)
                 validated_data.pop("assigned_to", None)
+                validated_data.pop("queue", None)
+            if "on_hold" in validated_data:
+                from .ticket_hold import set_ticket_hold
+
+                ticket = set_ticket_hold(
+                    ticket,
+                    self.context["request"].user,
+                    validated_data.pop("on_hold"),
+                    reason=hold_reason,
+                )
         except WorkflowConflict as error:
             raise TicketAPIConflict(error.messages) from error
         except DjangoValidationError as error:

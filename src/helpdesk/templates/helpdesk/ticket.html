@@ -461,5 +461,15 @@
       input.trigger('fileselect', [numFiles, label, inputWidgetNum]);
     });
     {% endif %}
+    document.querySelectorAll('form[data-require-hold-reason]').forEach(function(form) {
+      form.addEventListener('submit', function(event) {
+        const reason = window.prompt('请填写内部挂起原因：');
+        if (!reason || !reason.trim()) {
+          event.preventDefault();
+          return;
+        }
+        form.elements.hold_reason.value = reason;
+      });
+    });
   </script>
 {% endblock %}

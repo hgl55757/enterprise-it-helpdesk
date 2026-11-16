@@ -192,3 +192,25 @@ Historical status is not a command to change the current ticket state. The
 admin exposes historical metadata and ticket status as read-only; use the
 ticket workflow to change current status. These are application-level controls,
 not an immutable database audit ledger.
+
+
+Queue transfers and holds
+~~~~~~~~~~~~~~~~~~~~~~~~~
+For an existing ticket, changing ``queue`` requires actual access to the target
+queue and a nonblank write-only ``queue_change_reason``. Public submission
+permission alone is insufficient. Keeping the current queue is allowed for a
+handler with access to this ticket only. The handler is retained unless an
+explicit valid assignment is supplied. Transfer reasons and queue changes
+are recorded separately as internal follow-ups, not in public comments or
+notification text; their time spent is zero to avoid counting an action twice.
+Creation continues to accept queues allowing public submission.
+
+Changing ``on_hold`` from false to true requires an open or reopened final
+status and a nonblank write-only ``hold_reason``. Resuming an existing hold
+needs no reason and can clear a legacy terminal-state hold. Both operations
+are audited internally and repeated requests do not create another hold
+record. Holding does not implement an SLA pause. The browser hold/unhold
+routes accept CSRF-protected POST only.
+
+The admin's ticket queue, status and hold flag are read-only. Create tickets
+through the normal business form or API, which record their origin.

@@ -1,5 +1,6 @@
 import uuid
 from datetime import datetime, timedelta
+from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.contrib.auth.hashers import make_password
@@ -442,16 +443,23 @@ class TimeSpentAutoTestCase(TestCase):
             post_data = {
                 "comment": f"ticket in queue {queue}",
                 "queue": queues[queue].id,
+                "queue_change_reason": f"Route to {queue}",
                 "title": ticket.title,
                 "priority": ticket.priority,
             }
-            self.client.post(
-                reverse("helpdesk:update", kwargs={"ticket_id": ticket.id}), post_data
-            )
+            # 在动作发生时固定时间；同次回复与内部审计有相同时间点。
+            with patch(
+                "helpdesk.update_ticket.timezone.now",
+                return_value=ticket.created + timedelta(hours=i),
+            ):
+                response = self.client.post(
+                    reverse("helpdesk:update", kwargs={"ticket_id": ticket.id}),
+                    post_data,
+                )
+            self.assertEqual(response.status_code, 302)
             latest_fup = ticket.followup_set.latest("id")
-            latest_fup.date = ticket.created + timedelta(hours=i)
-            latest_fup.time_spent = None
-            latest_fup.save()
+            if i:
+                self.assertEqual(latest_fup.time_spent, timedelta(0))
 
         # 所有处理记录对应的总时长为五小时。
         self.assertEqual(latest_fup.date - ticket.created, timedelta(hours=5))

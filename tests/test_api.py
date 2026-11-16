@@ -180,7 +180,7 @@ class TicketTest(APITestCase):
                 "submitter_email": "test@mail.com",
                 "status": Ticket.RESOLVED_STATUS,
                 "priority": 1,
-                "on_hold": True,
+                "on_hold": False,
                 "due_date": self.due_date,
                 "merged_to": merge_ticket.id,
             },
@@ -194,7 +194,7 @@ class TicketTest(APITestCase):
         self.assertEqual(test_ticket.assigned_to, test_user)
         self.assertEqual(test_ticket.submitter_email, "test@mail.com")
         self.assertEqual(test_ticket.priority, 1)
-        self.assertTrue(test_ticket.on_hold)
+        self.assertFalse(test_ticket.on_hold)
         self.assertEqual(test_ticket.status, Ticket.RESOLVED_STATUS)
         self.assertEqual(test_ticket.due_date, self.due_date)
         self.assertEqual(test_ticket.merged_to, merge_ticket)

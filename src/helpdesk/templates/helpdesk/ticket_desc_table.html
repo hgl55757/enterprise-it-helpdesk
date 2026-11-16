@@ -18,15 +18,16 @@
           </li>
           <li>
             {% if ticket.on_hold %}
-              <form class="d-inline ticket-hold" method="post" action="unhold/">
+              <form class="d-inline ticket-hold" method="post" action="{% url 'helpdesk:unhold' ticket.id %}">
                 {% csrf_token %}
                 <button class="dropdown-item" type="submit">
                   <i class="fa-regular fa-circle-right me-1"></i> {% translate "Unhold" %}
                 </button>
               </form>
             {% else %}
-              <form class="d-inline ticket-hold" method="post" action="hold/">
+              <form class="d-inline ticket-hold" method="post" action="{% url 'helpdesk:hold' ticket.id %}" data-require-hold-reason="true">
                 {% csrf_token %}
+                <input type="hidden" name="hold_reason" />
                 <button class="dropdown-item" type="submit">
                   <i class="fa-regular fa-circle-pause me-2"></i> {% translate "Hold" %}
                 </button>

@@ -181,11 +181,17 @@ class EditTicketForm(CustomFieldMixin, forms.ModelForm):
             "This ticket is merged into the selected ticket."
         )
 
-        # 只有一个队列时，没有选择意义，因此隐藏字段。
+        # 元数据纠错不能绕过转队列权限、原因和审计。
         if "queue" in self.fields:
-            queues = Queue.objects.all()
-            if queues.count() == 1:
-                self.fields["queue"].initial = queues.first().pk
+            self.fields["queue"].disabled = True
+            self.fields["queue"].queryset = Queue.objects.filter(
+                pk=self.instance.queue_id
+            )
+            self.fields[
+                "queue"
+            ].help_text = "转队列请返回工单，通过回复表单填写转队列原因。"
+            if Queue.objects.count() == 1:
+                self.fields["queue"].initial = self.instance.queue_id
                 self.fields["queue"].widget = forms.HiddenInput()
 
         for field in CustomField.objects.all():
@@ -552,6 +558,10 @@ class TicketForm(AbstractTicketForm):
     """
     供注册用户使用的工单表单。
     """
+
+    queue_change_reason = forms.CharField(
+        required=False, strip=True, label="转队列原因"
+    )
 
     submitter_email = forms.EmailField(
         required=False,

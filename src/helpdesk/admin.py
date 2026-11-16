@@ -66,7 +66,14 @@ class TicketAdmin(admin.ModelAdmin):
     list_filter = ("queue", "assigned_to", "status")
     search_fields = ("id", "title")
     autocomplete_fields = ("submitter",)
-    readonly_fields = ("created_by", "requester_department", "asset", "status")
+    readonly_fields = (
+        "created_by",
+        "requester_department",
+        "asset",
+        "status",
+        "on_hold",
+        "queue",
+    )
     list_select_related = (
         "submitter",
         "assigned_to",
@@ -75,6 +82,10 @@ class TicketAdmin(admin.ModelAdmin):
         "requester_department",
         "asset",
     )
+
+    def has_add_permission(self, request):
+        # 工单创建统一走业务表单；后台只读队列无法创建有效工单，也不应绕过来源记录。
+        return False
 
     def formfield_for_foreignkey(self, db_field, request, **kwargs):
         if db_field.name == "assigned_to":

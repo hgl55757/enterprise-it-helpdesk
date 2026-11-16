@@ -37,9 +37,8 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse, reverse_lazy
 from django.utils import timezone
 from django.utils.html import escape
-from django.utils.timezone import now
 from django.utils.translation import gettext as _
-from django.views.decorators.csrf import csrf_protect, requires_csrf_token
+from django.views.decorators.csrf import csrf_protect
 from django.views.decorators.http import require_POST
 from django.views.generic.edit import FormView, UpdateView
 from rest_framework import status
@@ -90,13 +89,13 @@ from helpdesk.models import (
     SavedSearch,
     Ticket,
     TicketCC,
-    TicketChange,
     TicketCustomFieldValue,
     TicketDependency,
     UserSettings,
 )
 from helpdesk.query import get_query_class, query_from_base64, query_to_base64
 from helpdesk.sanitize import preview_csp, sanitize_email_html, sanitizer_available
+from helpdesk.ticket_hold import set_ticket_hold
 from helpdesk.update_ticket import (
     return_ticketccstring_and_show_subscribe,
     subscribe_to_ticket_updates,
@@ -137,6 +136,15 @@ def _get_queue_choices(queues):
 def get_user_queues(user) -> dict[str, str]:
     queues = HelpdeskUser(user).get_queues()
     return _get_queue_choices(queues)
+
+
+def get_ticket_queue_choices(user, ticket):
+    queues = HelpdeskUser(user).accessible_queues()
+    return _get_queue_choices(
+        Queue.objects.filter(
+            Q(pk=ticket.queue_id) | Q(pk__in=[q.pk for q in queues])
+        ).distinct()
+    )
 
 
 def get_form_extra_kwargs(user) -> dict[str, object]:
@@ -601,6 +609,7 @@ def view_ticket(request, ticket_id):
             return HttpResponseRedirect(reverse("helpdesk:view", args=[ticket.id]))
 
     extra_context_kwargs = get_form_extra_kwargs(request.user)
+    extra_context_kwargs["queues"] = get_ticket_queue_choices(request.user, ticket)
     form = TicketForm(
         initial={"due_date": ticket.due_date},
         queue_choices=extra_context_kwargs["queues"],
@@ -874,6 +883,7 @@ def save_ticket_update(form, ticket, user):
         due_date=due_date,
         new_checklists=new_checklists,
         customfields_form=customfields_form,
+        queue_change_reason=form.data.get("queue_change_reason", ""),
         handoff_reason=form.data.get("handoff_reason", ""),
         expected_owner=form.data.get("expected_owner"),
     )
@@ -1584,6 +1594,7 @@ class UpdateTicketView(
             self.extra_context = {"xform": {}}
         context = super().get_context_data(**kwargs)
         ticket = self.get_object()
+        context["queues"] = get_ticket_queue_choices(self.request.user, ticket)
         context["customfields_form"] = EditTicketCustomFieldForm(
             self.request.POST or None, instance=ticket
         )
@@ -1594,7 +1605,9 @@ class UpdateTicketView(
     def get_form_kwargs(self):
         kwargs = super().get_form_kwargs()
         # ModelFormMixin 会添加 instance 参数，此处需要移除以避免后续不兼容
-        kwargs["queue_choices"] = get_user_queues(self.request.user)
+        kwargs["queue_choices"] = get_ticket_queue_choices(
+            self.request.user, self.get_object()
+        )
         kwargs["body_reqd"] = False
         return kwargs
 
@@ -1668,40 +1681,23 @@ def raw_details(request, type_):
 
 
 @helpdesk_staff_member_required
-@requires_csrf_token
+@require_POST
+@csrf_protect
 def hold_ticket(request, ticket_id, unhold=False):
     ticket = get_object_or_404(Ticket, id=ticket_id)
     ticket_perm_check(request, ticket)
-
-    if unhold:
-        ticket.on_hold = False
-        followup_title = _("Ticket taken off hold")
-    else:
-        ticket.on_hold = True
-        followup_title = _("Ticket placed on hold")
-
-    ticket.save()
-
-    followup = FollowUp.objects.create(
-        ticket=ticket,
-        title=followup_title,
-        date=now(),
-        public=True,
-        user=request.user,
-    )
-
-    TicketChange.objects.create(
-        followup=followup,
-        field=_("On Hold"),
-        old_value=str(not ticket.on_hold),
-        new_value=str(ticket.on_hold),
-    )
-
+    try:
+        set_ticket_hold(
+            ticket, request.user, not unhold, request.POST.get("hold_reason", "")
+        )
+    except ValidationError as error:
+        return HttpResponseBadRequest("; ".join(error.messages))
     return HttpResponseRedirect(ticket.get_absolute_url())
 
 
 @helpdesk_staff_member_required
-@requires_csrf_token
+@require_POST
+@csrf_protect
 def unhold_ticket(request, ticket_id):
     return hold_ticket(request, ticket_id, unhold=True)
 

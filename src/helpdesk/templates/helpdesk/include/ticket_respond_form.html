@@ -147,6 +147,9 @@
             </div>
             {% if queues|length > 1 %}
               <div class="col-md-3">
+                <label class="form-label" for="queue-change-reason">转队列原因（更换队列时必填，仅内部可见）</label>
+                <input class="form-control mb-2" id="queue-change-reason" name="queue_change_reason" value="{{ form.queue_change_reason.value|default_if_none:'' }}" />
+                <p class="form-text">转组后当前处理人会保留；如需更换，请同时调整处理人。</p>
                 <label class="form-label" for="id_queue">{% translate "Queue" %}</label>
                 <select class="form-select" id="id_queue" name="queue">
                   {% for queue_id, queue_name in queues %}
