@@ -56,7 +56,7 @@
                     <p>{% translate "Public records can be seen by the submitter and authorized staff. Private records are visible only to authorized staff." %}</p>
                 <dt><label for="id_new_status">{% translate "Recorded status" %}:</label></dt>
                 <dd>{{ form.new_status }}</dd>
-                    <p>{% translate "This edits the status recorded in this historical entry only. To change the ticket current status, return to the ticket and use the Respond tab." %}</p>
+                    <p>历史状态仅供查看，不能改写。修改工单当前状态，请返回工单使用“回复”功能。</p>
                 {% if helpdesk_settings.HELPDESK_ENABLE_TIME_SPENT_ON_TICKET %}
                 <dt><label for="id_time_spent">{% translate "Time spent" %}:</label></dt>
                 <dd>{{ form.time_spent }}</dd>

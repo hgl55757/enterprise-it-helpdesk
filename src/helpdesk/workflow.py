@@ -27,6 +27,16 @@ def validate_status_change(ticket, target):
     return target
 
 
+def validate_resolution_details(ticket, target, comment):
+    """本次实际转入已解决时须有处理说明；不强制将私有说明公开。"""
+    if (
+        target == ticket.RESOLVED_STATUS
+        and target != ticket.status
+        and (not isinstance(comment, str) or not comment.strip())
+    ):
+        raise ValidationError("标记已解决时，请填写本次处理说明；私有说明仍保持私有。")
+
+
 def validate_owner_change(ticket, actor, owner, reason="", expected_owner=None):
     if owner in (-1, None) or owner == (ticket.assigned_to_id or 0):
         return

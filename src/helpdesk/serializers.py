@@ -11,7 +11,12 @@ from .lib import format_time_spent, validate_ticket_owner
 from .models import CustomField, FollowUp, FollowUpAttachment, Ticket
 from .update_ticket import update_ticket
 from .user import HelpdeskUser
-from .workflow import WorkflowConflict, validate_owner_change, validate_status_change
+from .workflow import (
+    WorkflowConflict,
+    validate_owner_change,
+    validate_resolution_details,
+    validate_status_change,
+)
 
 
 class DatatablesTicketSerializer(serializers.ModelSerializer):
@@ -122,6 +127,19 @@ class FollowUpSerializer(serializers.ModelSerializer):
             "email_recipients",
         )
         read_only_fields = ("email_recipients",)
+
+    def get_fields(self):
+        fields = super().get_fields()
+        if self.instance is not None:
+            for name in (
+                "new_status",
+                "user",
+                "date",
+                "message_id",
+                "email_recipients",
+            ):
+                fields[name].read_only = True
+        return fields
 
     def create(self, validated_data):
         if validated_data["user"]:
@@ -278,6 +296,11 @@ class TicketSerializer(BaseTicketSerializer):
             try:
                 validate_status_change(
                     self.instance, attrs.get("status", self.instance.status)
+                )
+                validate_resolution_details(
+                    self.instance,
+                    attrs.get("status", self.instance.status),
+                    attrs.get("resolution", ""),
                 )
                 owner = attrs.get("assigned_to", self.instance.assigned_to)
                 validate_owner_change(

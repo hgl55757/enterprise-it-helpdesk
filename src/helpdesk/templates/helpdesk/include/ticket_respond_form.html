@@ -25,6 +25,7 @@
       <div class="mb-3">
         <label class="form-label" for="commentBox">{% translate "Comment / Resolution" %}</label>
         <textarea class="form-control" rows="3" name="comment" id="commentBox">{{ xform.comment }}</textarea>
+        <p class="form-text">改为“已解决”时须填写本次处理说明；私有说明仍保持私有。</p>
         {% url "helpdesk:help_context" as context_help_url %}
         {% blocktranslate %}
       <p class="form-text">

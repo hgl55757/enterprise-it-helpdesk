@@ -25,6 +25,7 @@ from helpdesk.user import HelpdeskUser
 from helpdesk.workflow import (
     WorkflowConflict,
     validate_owner_change,
+    validate_resolution_details,
     validate_status_change,
 )
 
@@ -325,6 +326,7 @@ def update_ticket(
     ).replace("X-HELPDESK-COMMENT-ENDVERBATIM", "%}{% endverbatim %}")
     # 渲染已中和标记的模板。
     comment = template_func(comment).render(context)
+    validate_resolution_details(ticket, new_status, comment)
     comment_for_notification = comment
     if (
         owner not in (-1, 0)

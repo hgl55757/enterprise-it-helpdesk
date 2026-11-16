@@ -301,6 +301,7 @@ class EditFollowUpForm(forms.ModelForm):
         exclude = (
             "date",
             "user",
+            "message_id",
         )
 
     def __init__(self, *args, **kwargs):
@@ -308,6 +309,7 @@ class EditFollowUpForm(forms.ModelForm):
         在此筛选未打开的工单。
         """
         super().__init__(*args, **kwargs)
+        self.fields["new_status"].disabled = True
         self.fields["ticket"].queryset = Ticket.objects.filter(
             status__in=Ticket.OPEN_STATUSES
         )

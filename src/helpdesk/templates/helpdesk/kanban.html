@@ -182,10 +182,12 @@
 
           if (newStatus === oldStatus) return;
 
-          zone.appendChild(draggedCard);
-          draggedCard.dataset.currentStatus = newStatus;
-
-          updateColumnCounts();
+          const card = draggedCard;
+          let resolution = '';
+          if (newStatus === 3) {
+            resolution = window.prompt('请填写本次处理说明（保存为内部记录；需要向提交人公开请进入工单详情）：');
+            if (!resolution || !resolution.trim()) return;
+          }
 
           fetch(`{% url 'helpdesk:kanban_update' 0 %}`.replace('/0/', `/${ticketId}/`), {
               method: 'POST',
@@ -194,12 +196,15 @@
                 'X-CSRFToken': csrfToken,
               },
               body: JSON.stringify({
-                status: newStatus
+                status: newStatus, resolution: resolution
               }),
             })
             .then(r => r.json())
             .then(data => {
               if (data.status === 'ok') {
+                zone.appendChild(card);
+                card.dataset.currentStatus = newStatus;
+                updateColumnCounts();
                 showToast('{% translate "Status updated." %}', 'success');
               } else {
                 showToast(data.error || '{% translate "Update failed." %}', 'danger');

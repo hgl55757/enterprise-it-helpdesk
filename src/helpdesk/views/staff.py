@@ -369,6 +369,7 @@ def followup_edit(request, ticket_id, followup_id):
 
     if request.method == "GET":
         form = EditFollowUpForm(
+            instance=followup,
             initial={
                 "title": escape(followup.title),
                 "ticket": followup.ticket,
@@ -376,7 +377,7 @@ def followup_edit(request, ticket_id, followup_id):
                 "public": followup.public,
                 "new_status": followup.new_status,
                 "time_spent": format_time_spent(followup.time_spent),
-            }
+            },
         )
 
         # 将所属工单字段的可选范围设为当前工单与所有可选的未关闭工单
@@ -413,7 +414,10 @@ def followup_edit(request, ticket_id, followup_id):
             },
         )
     elif request.method == "POST":
-        form = EditFollowUpForm(request.POST)
+        # ModelForm 校验会修改 instance；使用独立实例，保留复制操作的原始来源。
+        form = EditFollowUpForm(
+            request.POST, instance=FollowUp.objects.get(pk=followup.pk)
+        )
 
         # 允许编辑已关闭工单的处理记录
         original_ticket = get_object_or_404(Ticket, id=followup.ticket.id)
@@ -451,7 +455,6 @@ def followup_edit(request, ticket_id, followup_id):
             followup.ticket = form.cleaned_data["ticket"]
             followup.comment = form.cleaned_data["comment"]
             followup.public = form.cleaned_data["public"]
-            followup.new_status = form.cleaned_data["new_status"]
             followup.time_spent = form.cleaned_data["time_spent"]
             followup.save()
             return HttpResponseRedirect(reverse("helpdesk:view", args=[ticket.id]))
@@ -2560,7 +2563,11 @@ def kanban_update_ticket(request, ticket_id):
             request.user,
             ticket,
             new_status=new_status,
-            comment=_("Status updated from kanban"),
+            comment=(
+                data.get("resolution", data.get("comment", ""))
+                if new_status == Ticket.RESOLVED_STATUS
+                else _("Status updated from kanban")
+            ),
             public=False,
         )
     except ValidationError as error:

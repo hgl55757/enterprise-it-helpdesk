@@ -176,3 +176,19 @@ and CSRF protection. It accepts resolved or closed tickets, reopens them,
 retains the previous solution and clears an ineligible handler. Email/secret
 links do not grant this account-only action. A stale status returns HTTP 409;
 invalid input returns a form error. No migration is required for these actions.
+
+
+Resolution explanations and historical metadata
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+An actual transition into resolved requires a nonblank explanation in this
+request: ``resolution`` for ticket updates, ``comment`` for follow-up creation.
+An old solution does not satisfy this requirement. Private explanations remain
+private; same-state comments and direct closure retain their previous behavior.
+Kanban accepts ``resolution`` (or ``comment``) and stores it as an internal note.
+
+When updating an existing follow-up, ``new_status``, ``user``, ``date`` and
+``message_id`` are read-only. Body and visibility corrections remain available.
+Historical status is not a command to change the current ticket state. The
+admin exposes historical metadata and ticket status as read-only; use the
+ticket workflow to change current status. These are application-level controls,
+not an immutable database audit ledger.

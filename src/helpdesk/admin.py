@@ -66,7 +66,7 @@ class TicketAdmin(admin.ModelAdmin):
     list_filter = ("queue", "assigned_to", "status")
     search_fields = ("id", "title")
     autocomplete_fields = ("submitter",)
-    readonly_fields = ("created_by", "requester_department", "asset")
+    readonly_fields = ("created_by", "requester_department", "asset", "status")
     list_select_related = (
         "submitter",
         "assigned_to",
@@ -100,6 +100,11 @@ class TicketAdmin(admin.ModelAdmin):
 class TicketChangeInline(admin.StackedInline):
     model = TicketChange
     extra = 0
+    readonly_fields = ("field", "old_value", "new_value")
+    can_delete = False
+
+    def has_add_permission(self, request, obj=None):
+        return False
 
 
 class FollowUpAttachmentInline(admin.StackedInline):
@@ -114,6 +119,13 @@ class KBIAttachmentInline(admin.StackedInline):
 
 @admin.register(FollowUp)
 class FollowUpAdmin(admin.ModelAdmin):
+    readonly_fields = ("new_status", "user", "date", "message_id", "email_recipients")
+
+    def save_model(self, request, obj, form, change):
+        if not change:
+            obj.user = request.user
+        super().save_model(request, obj, form, change)
+
     inlines: ClassVar[list] = [TicketChangeInline, FollowUpAttachmentInline]
     list_display = (
         "ticket_get_ticket_for_url",
