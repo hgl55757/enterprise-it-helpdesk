@@ -67,16 +67,16 @@ class StaffTicketViewTests(TestCase):
         self.assertIsInstance(r.context["customfields_form"], EditTicketCustomFieldForm)
 
     def test_staff_user_can_assign_ticket_to_herself(self):
-        # 准备：工作人员登录，并构造带 GET 参数的领取地址。
+        # 准备：工作人员登录，并构造 POST 领取地址。
 
         self.client.force_login(self.staff_user)
-        take_url = f"{self.url}?take"
+        take_url = reverse("helpdesk:take", args=[self.ticket.pk])
 
         # 确认新工单尚未分配。
         self.assertIsNone(self.ticket.assigned_to)
 
         # 操作：工作人员领取此工单。
-        r = self.client.get(take_url, follow=True)
+        r = self.client.post(take_url, follow=True)
 
         # 检查结果。
         self.ticket.refresh_from_db()

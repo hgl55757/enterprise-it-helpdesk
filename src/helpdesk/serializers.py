@@ -4,7 +4,7 @@ from rest_framework import serializers
 from rest_framework.exceptions import ValidationError
 
 from .forms import TicketForm
-from .lib import format_time_spent
+from .lib import format_time_spent, validate_ticket_owner
 from .models import CustomField, FollowUp, FollowUpAttachment, Ticket
 from .update_ticket import update_ticket
 from .user import HelpdeskUser
@@ -235,6 +235,12 @@ class PublicTicketListingSerializer(BaseTicketSerializer):
 
 
 class TicketSerializer(BaseTicketSerializer):
+    def validate_assigned_to(self, value):
+        try:
+            return validate_ticket_owner(value)
+        except DjangoValidationError as error:
+            raise ValidationError(error.messages) from error
+
     followup_set = FollowUpSerializer(many=True, read_only=True)
     attachment = serializers.FileField(write_only=True, required=False)
 

@@ -12,5 +12,8 @@
   </p>
   {% if creating %}
     <div class="form-text">{% translate "Your signed-in account is recorded automatically. The contact email is used for notifications and does not determine ticket ownership." %}</div>
+    {% if account.is_staff %}
+      <div class="form-text">{% translate "Creating a ticket records your own account. To report for another user, ask an administrator to verify and link the requester." %}</div>
+    {% endif %}
   {% endif %}
 </div>

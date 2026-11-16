@@ -23,7 +23,7 @@ from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
 from django.utils.translation import gettext as _
 from django.views.decorators.clickjacking import xframe_options_exempt
-from django.views.decorators.csrf import csrf_exempt
+from django.views.decorators.csrf import csrf_exempt, csrf_protect
 from django.views.decorators.http import require_POST
 from django.views.generic.base import TemplateView
 from django.views.generic.edit import FormView
@@ -248,18 +248,6 @@ class ViewTicket(TemplateView):
                 request, _("Invalid ticket ID or e-mail address. Please try again.")
             )
 
-        if "close" in request.GET and ticket.status == Ticket.RESOLVED_STATUS:
-            from helpdesk.update_ticket import update_ticket
-
-            update_ticket(
-                request.user,
-                ticket,
-                public=True,
-                comment=_("Submitter accepted resolution and closed ticket"),
-                new_status=Ticket.CLOSED_STATUS,
-            )
-            return HttpResponseRedirect(ticket.ticket_url)
-
         return self.render_ticket(ticket, email, key)
 
     def render_ticket(self, ticket, email, key, reply_form=None, status=200):
@@ -298,13 +286,56 @@ class ViewTicket(TemplateView):
 
     def get_next_url(self, ticket_id):
         redirect_url = ""
-        if is_helpdesk_staff(self.request.user):
-            redirect_url = reverse("helpdesk:view", args=[ticket_id])
-            if "close" in self.request.GET:
-                redirect_url += "?close"
-        elif helpdesk_settings.HELPDESK_NAVIGATION_ENABLED:
+        if (
+            is_helpdesk_staff(self.request.user)
+            or helpdesk_settings.HELPDESK_NAVIGATION_ENABLED
+        ):
             redirect_url = reverse("helpdesk:view", args=[ticket_id])
         return redirect_url
+
+
+@require_POST
+@csrf_protect
+def close_ticket(request, ticket_id):
+    """保留账号和邮件密钥两种确认资格，但关闭必须使用带 CSRF 的 POST。"""
+    with transaction.atomic():
+        ticket = get_object_or_404(Ticket.objects.select_for_update(), pk=ticket_id)
+        owns_ticket = (
+            request.user.is_authenticated
+            and request.user.is_active
+            and ticket.submitter_id == request.user.pk
+        )
+        if not owns_ticket and not (
+            request.POST.get("mail")
+            and request.POST.get("key")
+            and Ticket.objects.filter(
+                pk=ticket.pk,
+                submitter_email__iexact=request.POST["mail"],
+                secret_key__iexact=request.POST["key"],
+            ).exists()
+        ):
+            from django.http import Http404
+
+            raise Http404
+        if ticket.status != Ticket.CLOSED_STATUS:
+            if ticket.status != Ticket.RESOLVED_STATUS or not ticket.can_be_resolved:
+                return HttpResponse(
+                    _("This ticket cannot be closed in its current state."), status=409
+                )
+            from helpdesk.update_ticket import update_ticket
+
+            update_ticket(
+                request.user,
+                ticket,
+                public=True,
+                comment=_("Submitter accepted resolution and closed ticket"),
+                new_status=Ticket.CLOSED_STATUS,
+            )
+    if owns_ticket:
+        return HttpResponseRedirect(
+            reverse("helpdesk:public_view") + "?ticket=" + str(ticket.pk)
+        )
+    return HttpResponseRedirect(ticket.ticket_url)
 
 
 @login_required
@@ -340,6 +371,10 @@ def submitter_reply(request, ticket_id):
                 )
         except ValidationError as error:
             form.add_error(None, error)
+            ticket.refresh_from_db()
+        except OSError:
+            logger.exception("Attachment storage failed for ticket %s", ticket.pk)
+            form.add_error(None, _("Attachment storage failed. Please try again."))
             ticket.refresh_from_db()
         else:
             # 使用账号授权返回详情，不把工单密钥放进新链接。

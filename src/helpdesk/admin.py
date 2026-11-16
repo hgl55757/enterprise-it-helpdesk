@@ -4,6 +4,7 @@ from django.contrib import admin
 from django.utils.translation import gettext_lazy as _
 
 from helpdesk import settings as helpdesk_settings
+from helpdesk.lib import get_assignable_users
 from helpdesk.models import (
     Checklist,
     ChecklistTask,
@@ -29,6 +30,13 @@ if helpdesk_settings.HELPDESK_KB_ENABLED:
 class QueueAdmin(admin.ModelAdmin):
     list_display = ("title", "slug", "email_address", "locale", "time_spent")
     prepopulated_fields: ClassVar[dict] = {"slug": ("title",)}
+
+    def formfield_for_foreignkey(self, db_field, request, **kwargs):
+        if db_field.name == "default_owner":
+            kwargs["queryset"] = get_assignable_users(
+                helpdesk_settings.HELPDESK_STAFF_ONLY_TICKET_OWNERS
+            )
+        return super().formfield_for_foreignkey(db_field, request, **kwargs)
 
     def time_spent(self, q):
         if q.dedicated_time:
@@ -59,6 +67,13 @@ class TicketAdmin(admin.ModelAdmin):
     search_fields = ("id", "title")
     autocomplete_fields = ("submitter",)
     list_select_related = ("submitter", "assigned_to", "queue")
+
+    def formfield_for_foreignkey(self, db_field, request, **kwargs):
+        if db_field.name == "assigned_to":
+            kwargs["queryset"] = get_assignable_users(
+                helpdesk_settings.HELPDESK_STAFF_ONLY_TICKET_OWNERS
+            )
+        return super().formfield_for_foreignkey(db_field, request, **kwargs)
 
     @admin.display(description=_("Submitter E-Mail"))
     def hidden_submitter_email(self, ticket):

@@ -12,6 +12,7 @@ from datetime import date, datetime, time
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ImproperlyConfigured, ValidationError
+from django.db import transaction
 from django.db.models.query import QuerySet
 from django.utils.encoding import smart_str
 
@@ -137,41 +138,65 @@ def text_is_spam(text, request):
     return False
 
 
-def process_attachments(followup, attached_files):
+def process_attachments(followup, attached_files, *, allow_partial=True):
+    """邮件默认保留合法附件；网页显式采用整批校验，避免错误提交遗留文件。"""
     max_email_attachment_size = getattr(
         settings, "HELPDESK_MAX_EMAIL_ATTACHMENT_SIZE", 512000
     )
     attachments = []
-    errors = set()
+    pending = []
+    errors = []
 
+    # 先验证整批附件；不能保存前一个文件后才发现后一个文件不合法。
     for attached in attached_files:
-        if attached.size:
-            from helpdesk.models import FollowUpAttachment
+        if not attached.size:
+            continue
+        from helpdesk.models import FollowUpAttachment
 
-            filename = smart_str(attached.name)
-            att = FollowUpAttachment(
-                followup=followup,
-                file=attached,
-                filename=filename,
-                mime_type=attached.content_type
-                or mimetypes.guess_type(filename, strict=False)[0]
-                or "application/octet-stream",
-                size=attached.size,
+        filename = smart_str(attached.name)
+        att = FollowUpAttachment(
+            followup=followup,
+            file=attached,
+            filename=filename,
+            mime_type=attached.content_type
+            or mimetypes.guess_type(filename, strict=False)[0]
+            or "application/octet-stream",
+            size=attached.size,
+        )
+        try:
+            att.full_clean()
+        except ValidationError as error:
+            errors.extend(
+                message for message in error.messages if message not in errors
             )
-            try:
-                att.full_clean()
-            except ValidationError as e:
-                errors.add(e)
-            else:
-                att.save()
+        else:
+            pending.append(att)
 
-                if attached.size < max_email_attachment_size:
-                    # 仅通过邮件发送小于 512 KB 或 HELPDESK_MAX_EMAIL_ATTACHMENT_SIZE 配置上限的文件。
-                    attachments.append([filename, att.file])
+    if errors and not allow_partial:
+        raise ValidationError(errors)
+
+    try:
+        with transaction.atomic():
+            for att in pending:
+                att.save()
+                if att.size < max_email_attachment_size:
+                    attachments.append([att.filename, att.file])
+    except Exception:
+        # 数据库事务不会回滚文件存储；仅清理本次已提交给存储的文件。
+        # 当前附件的文件可能已保存、但其数据库 INSERT 失败，因此也要检查。
+        for att in pending:
+            if att.file and att.file._committed:
+                try:
+                    att.file.storage.delete(att.file.name)
+                except Exception:
+                    logger.exception(
+                        "Failed to clean up uploaded attachment %s", att.file.name
+                    )
+        raise
 
     if errors:
-        raise ValidationError(list(errors))
-
+        # 邮件接入记录错误，但合法附件已经保留，维持原有容错行为。
+        raise ValidationError(errors)
     return attachments
 
 
@@ -279,6 +304,24 @@ def get_assignable_users(filter_staff: bool) -> QuerySet:
         users = users.filter(is_staff=True)
 
     return users.order_by(User.USERNAME_FIELD)
+
+
+def validate_ticket_owner(user):
+    """按现有配置核验分派对象，不把选项过滤误当作后端权限检查。"""
+    if (
+        user is not None
+        and not get_assignable_users(
+            helpdesk_settings.HELPDESK_STAFF_ONLY_TICKET_OWNERS
+        )
+        .filter(pk=user.pk)
+        .exists()
+    ):
+        from django.utils.translation import gettext as _
+
+        raise ValidationError(
+            _("Select an active user eligible for ticket assignment.")
+        )
+    return user
 
 
 def build_base_url() -> str:

@@ -19,15 +19,17 @@ from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.contrib.auth.views import redirect_to_login
 from django.contrib.contenttypes.models import ContentType
-from django.core.exceptions import PermissionDenied
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.handlers.wsgi import WSGIRequest
 from django.core.paginator import EmptyPage, PageNotAnInteger, Paginator
+from django.db import transaction
 from django.db.models import Case, F, Q, When
 from django.forms import HiddenInput, TextInput, inlineformset_factory
 from django.http import (
     Http404,
     HttpRequest,
     HttpResponse,
+    HttpResponseBadRequest,
     HttpResponseRedirect,
     JsonResponse,
 )
@@ -37,7 +39,8 @@ from django.utils import timezone
 from django.utils.html import escape
 from django.utils.timezone import now
 from django.utils.translation import gettext as _
-from django.views.decorators.csrf import requires_csrf_token
+from django.views.decorators.csrf import csrf_protect, requires_csrf_token
+from django.views.decorators.http import require_POST
 from django.views.generic.edit import FormView, UpdateView
 from rest_framework import status
 from rest_framework.decorators import api_view
@@ -72,6 +75,7 @@ from helpdesk.lib import (
     get_assignable_users,
     queue_template_context,
     safe_template_context,
+    validate_ticket_owner,
 )
 from helpdesk.models import (
     Checklist,
@@ -506,6 +510,48 @@ def get_attachments_for_ticket(ticket):
 
 
 @helpdesk_staff_member_required
+@require_POST
+@csrf_protect
+def take_ticket(request, ticket_id):
+    try:
+        validate_ticket_owner(request.user)
+    except ValidationError as error:
+        return HttpResponseBadRequest("; ".join(error.messages))
+    with transaction.atomic():
+        ticket = get_object_or_404(
+            HelpdeskUser(request.user).accessible_tickets().select_for_update(),
+            pk=ticket_id,
+        )
+        update_ticket(request.user, ticket, owner=request.user.pk)
+    return return_to_ticket(request.user, ticket)
+
+
+@helpdesk_staff_member_required
+@require_POST
+@csrf_protect
+def close_ticket(request, ticket_id):
+    with transaction.atomic():
+        ticket = get_object_or_404(
+            HelpdeskUser(request.user).accessible_tickets().select_for_update(),
+            pk=ticket_id,
+        )
+        if ticket.status == Ticket.CLOSED_STATUS:
+            return return_to_ticket(request.user, ticket)
+        if ticket.status != Ticket.RESOLVED_STATUS or not ticket.can_be_resolved:
+            return HttpResponse(
+                _("This ticket cannot be closed in its current state."), status=409
+            )
+        update_ticket(
+            request.user,
+            ticket,
+            public=True,
+            comment=_("Accepted resolution and closed ticket"),
+            new_status=Ticket.CLOSED_STATUS,
+        )
+    return return_to_ticket(request.user, ticket)
+
+
+@helpdesk_staff_member_required
 def view_ticket(request, ticket_id):
     ticket = get_object_or_404(Ticket, id=ticket_id)
     try:
@@ -521,10 +567,6 @@ def view_ticket(request, ticket_id):
         )
         return HttpResponseRedirect(reverse("helpdesk:list"))
 
-    if "take" in request.GET:
-        update_ticket(request.user, ticket, owner=request.user.id)
-        return return_to_ticket(request.user, ticket)
-
     if "subscribe" in request.GET:
         # 允许用户在查看工单时，
         # 将自己添加为关注者。
@@ -535,20 +577,6 @@ def view_ticket(request, ticket_id):
         if show_subscribe:
             subscribe_to_ticket_updates(ticket, request.user.id)
             return HttpResponseRedirect(reverse("helpdesk:view", args=[ticket.id]))
-
-    if "close" in request.GET and ticket.status == Ticket.RESOLVED_STATUS:
-        if not ticket.assigned_to:
-            owner = 0
-        else:
-            owner = ticket.assigned_to.id
-
-        update_ticket(
-            request.user,
-            ticket,
-            owner=owner,
-            comment=_("Accepted resolution and closed ticket"),
-        )
-        return return_to_ticket(request.user, ticket)
 
     extra_context_kwargs = get_form_extra_kwargs(request.user)
     form = TicketForm(
@@ -839,6 +867,7 @@ def return_to_ticket(user, ticket):
 
 
 @helpdesk_staff_member_required
+@require_POST
 def mass_update(request):
     tickets = request.POST.getlist("ticket_id")
     action = request.POST.get("action", None)
@@ -848,8 +877,14 @@ def mass_update(request):
     user = kbitem = None
 
     if action.startswith("assign_"):
-        parts = action.split("_")
-        user = User.objects.get(id=parts[1])
+        try:
+            user = validate_ticket_owner(
+                User.objects.get(pk=int(action.removeprefix("assign_")))
+            )
+        except (ValueError, User.DoesNotExist, ValidationError):
+            return HttpResponseBadRequest(
+                _("Select an active user eligible for ticket assignment.")
+            )
         action = "assign"
     if action == "kbitem_none":
         action = "set_kbitem"
@@ -858,7 +893,10 @@ def mass_update(request):
         kbitem = KBItem.objects.get(id=parts[1])
         action = "set_kbitem"
     elif action == "take":
-        user = request.user
+        try:
+            user = validate_ticket_owner(request.user)
+        except ValidationError as error:
+            return HttpResponseBadRequest("; ".join(error.messages))
         action = "assign"
     elif action == "merge":
         # 将选中的工单 ID 放入 GET 参数，

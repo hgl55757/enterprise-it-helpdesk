@@ -1742,3 +1742,27 @@ msgstr "提交回复"
 
 msgid "Your reply is visible to you and authorized staff. It does not change the ticket status or resolution."
 msgstr "回复对你和有权限的工作人员可见，不会修改工单状态或解决方案。"
+
+msgid "Select an active user eligible for ticket assignment."
+msgstr "请选择符合分派条件的启用账号。"
+
+msgid "This ticket cannot be closed in its current state."
+msgstr "工单当前状态或依赖条件不允许确认关闭。"
+
+msgid "Attachment storage failed. Please try again."
+msgstr "附件保存失败，请稍后重试。"
+
+msgid "Changing this address does not change the linked account, but notification emails may include a ticket access link."
+msgstr "修改邮箱不会改变关联账号，但通知邮件可能包含工单访问链接，请核对收件人。"
+
+msgid "Used for ticket notifications, which may include a ticket access link. Enter an authorized recipient's address."
+msgstr "用于接收工单通知，邮件可能包含工单访问链接，请填写有权接收的邮箱。"
+
+msgid "Required for ticket notifications, which may include a ticket access link. This email does not determine the linked account."
+msgstr "必填，用于接收工单通知，邮件可能包含访问链接。邮箱不决定关联账号，请核对收件人。"
+
+msgid "Your reply is visible in this ticket and may be emailed to its notification recipients. It does not change the ticket status or resolution."
+msgstr "回复会显示在本工单中，并可能通过邮件发送给通知收件人；不会修改工单状态或解决方案。"
+
+msgid "Creating a ticket records your own account. To report for another user, ask an administrator to verify and link the requester."
+msgstr "当前创建会记录你自己的账号。如需替他人报修，请由管理员核对并关联实际请求人。"

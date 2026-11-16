@@ -9,7 +9,11 @@ from helpdesk import settings as helpdesk_settings
 from helpdesk.decorators import (
     is_helpdesk_staff,
 )
-from helpdesk.lib import process_attachments, safe_template_context
+from helpdesk.lib import (
+    process_attachments,
+    safe_template_context,
+    validate_ticket_owner,
+)
 from helpdesk.models import (
     FollowUp,
     Ticket,
@@ -299,6 +303,17 @@ def update_ticket(
     # 渲染已中和标记的模板。
     comment = template_func(comment).render(context)
 
+    # 先验证显式的新分派，失败前不能写入处理记录或状态。
+    # 未修改的历史处理人不阻止补充评论，管理员可另行转派或清空。
+    new_owner = None
+    if owner not in (-1, 0) and owner != ticket.assigned_to_id:
+        try:
+            new_owner = validate_ticket_owner(User.objects.get(pk=owner))
+        except User.DoesNotExist:
+            raise ValidationError(
+                _("Select an active user eligible for ticket assignment.")
+            ) from None
+
     if owner == -1 and ticket.assigned_to:
         owner = ticket.assigned_to.id
 
@@ -326,7 +341,7 @@ def update_ticket(
             (ticket.assigned_to and owner != ticket.assigned_to.id)
             or not ticket.assigned_to
         ):
-            new_user = User.objects.get(id=owner)
+            new_user = new_owner
             f.title = _("Assigned to %(username)s") % {
                 "username": new_user.get_username(),
             }
@@ -339,7 +354,7 @@ def update_ticket(
 
     old_status_str, old_status = get_and_set_ticket_status(new_status, ticket, f)
 
-    files = process_attachments(f, files) if files else []
+    files = process_attachments(f, files, allow_partial=False) if files else []
 
     if title and title != ticket.title:
         f.ticketchange_set.create(

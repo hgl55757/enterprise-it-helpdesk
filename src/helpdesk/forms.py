@@ -22,6 +22,7 @@ from helpdesk.lib import (
     get_assignable_users,
     process_attachments,
     safe_template_context,
+    validate_ticket_owner,
 )
 from helpdesk.models import (
     Checklist,
@@ -128,7 +129,7 @@ class EditTicketForm(CustomFieldMixin, forms.ModelForm):
         labels: ClassVar[dict] = {"submitter_email": _("Contact email")}
         help_texts: ClassVar[dict] = {
             "submitter_email": _(
-                "Used for notifications; changing this address does not change the submitter account."
+                "Changing this address does not change the linked account, but notification emails may include a ticket access link."
             ),
         }
         exclude = (
@@ -451,7 +452,7 @@ class AbstractTicketForm(CustomFieldMixin, forms.Form):
     def _attach_files_to_follow_up(self, followup):
         files = self.cleaned_data.get("attachment")
         if files:
-            files = process_attachments(followup, [files])
+            files = process_attachments(followup, [files], allow_partial=False)
         return files
 
     @staticmethod
@@ -490,8 +491,7 @@ class TicketForm(AbstractTicketForm):
         label=_("Contact email"),
         widget=forms.TextInput(attrs={"class": "form-control", "type": "email"}),
         help_text=_(
-            "This e-mail address will receive copies of all public "
-            "updates to this ticket."
+            "Used for ticket notifications, which may include a ticket access link. Enter an authorized recipient's address."
         ),
     )
     assigned_to = forms.ChoiceField(
@@ -532,6 +532,20 @@ class TicketForm(AbstractTicketForm):
         ]
         self._add_form_custom_fields()
 
+    def clean(self):
+        cleaned = super().clean()
+        # 详情页快速分派使用 owner，创建页使用 assigned_to；两种入口均需校验。
+        owner = self.data.get("owner", "-1")
+        try:
+            owner_id = int(owner)
+            if owner_id not in (-1, 0):
+                validate_ticket_owner(User.objects.get(pk=owner_id))
+        except (TypeError, ValueError, User.DoesNotExist, ValidationError):
+            self.add_error(
+                None, _("Select an active user eligible for ticket assignment.")
+            )
+        return cleaned
+
     def save(self, user):
         """
         保存并返回 Ticket 对象。
@@ -543,7 +557,7 @@ class TicketForm(AbstractTicketForm):
         if self.cleaned_data["assigned_to"]:
             try:
                 u = User.objects.get(id=self.cleaned_data["assigned_to"])
-                ticket.assigned_to = u
+                ticket.assigned_to = validate_ticket_owner(u)
             except User.DoesNotExist:
                 ticket.assigned_to = None
         ticket.save()
@@ -586,7 +600,7 @@ class PublicTicketForm(AbstractTicketForm):
         required=True,
         label=_("Contact email"),
         help_text=_(
-            "Required for ticket notifications. This email does not determine the submitter account."
+            "Required for ticket notifications, which may include a ticket access link. This email does not determine the linked account."
         ),
     )
 
@@ -645,6 +659,15 @@ class PublicTicketForm(AbstractTicketForm):
             # 获取用户提交的队列。
             return Queue.objects.get(id=int(self.cleaned_data["queue"]))
 
+    def clean(self):
+        cleaned = super().clean()
+        if cleaned.get("queue") is not None or "queue" not in self.fields:
+            try:
+                validate_ticket_owner(self._get_queue().default_owner)
+            except ValidationError as error:
+                self.add_error(None, error)
+        return cleaned
+
     def save(self, user):
         """
         保存并返回 Ticket 对象。
@@ -653,7 +676,7 @@ class PublicTicketForm(AbstractTicketForm):
         # 只信任视图传入的登录用户，不从表单数据读取提交账号。
         ticket.submitter = user if user and user.is_authenticated else None
         if queue.default_owner and not ticket.assigned_to:
-            ticket.assigned_to = queue.default_owner
+            ticket.assigned_to = validate_ticket_owner(queue.default_owner)
         ticket.save()
 
         self._create_custom_fields(ticket)

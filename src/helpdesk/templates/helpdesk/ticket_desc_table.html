@@ -51,12 +51,14 @@
         <h4 class="alert-heading">{% translate "Resolution" %}</h4>
         <p>{{ ticket.get_resolution_markdown|linebreaksbr }}</p>
         <hr />
-        <p class="mb-0">
-          {% if "Resolved" == ticket.get_status_display %}
-            <a href="?close"
-               class="alert-link">{% translate "Accept and Close" %}<i class="fa-solid fa-arrow-right ms-2"></i></a>
+        <div class="mb-0">
+          {% if ticket.status == ticket.RESOLVED_STATUS %}
+            <form method="post" action="{% url 'helpdesk:close' ticket.id %}">
+              {% csrf_token %}
+              <button type="submit" class="btn btn-link alert-link p-0">{% translate "Accept and Close" %}<i class="fa-solid fa-arrow-right ms-2"></i></button>
+            </form>
           {% endif %}
-        </p>
+        </div>
       </div>
     {% endif %}
     {# 工单描述。 #}
@@ -113,12 +115,12 @@
                       title="{% translate 'Save ticket assignment' %}">
                 <i class="fas fa-user-check"></i>
               </button>
-              <a class="btn bg-body-tertiary border"
-                 data-bs-toggle="tooltip"
-                 href="?take"
-                 title="{% translate 'Handle this ticket myself' %}（{{ request.user.get_username }}）">
+              <button type="submit" class="btn bg-body-tertiary border"
+                      formaction="{% url 'helpdesk:take' ticket.id %}"
+                      data-bs-toggle="tooltip"
+                      title="{% translate 'Handle this ticket myself' %}（{{ request.user.get_username }}）">
                 <i class="fa-regular fa-hand-paper"></i>
-              </a>
+              </button>
             </div>
           </div>
         </form>

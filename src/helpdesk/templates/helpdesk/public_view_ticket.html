@@ -16,12 +16,16 @@
       <h4 class="alert-heading">{% translate "Resolution" %}</h4>
       <p>{{ ticket.get_resolution_markdown|linebreaksbr }}</p>
       <hr />
-      <p class="mb-0">
-        {% if "Resolved" == ticket.get_status_display %}
-          <a href="{{ ticket.ticket_url }}&close=yes"
-             class="alert-link">{% translate "Accept and Close" %}<i class="fa-solid fa-arrow-right ms-2"></i></a>
+      <div class="mb-0">
+        {% if ticket.status == ticket.RESOLVED_STATUS %}
+          <form method="post" action="{% url 'helpdesk:public_close' ticket.id %}">
+            {% csrf_token %}
+            <input type="hidden" name="mail" value="{{ mail }}" />
+            <input type="hidden" name="key" value="{{ key }}" />
+            <button type="submit" class="btn btn-link alert-link p-0">{% translate "Accept and Close" %}<i class="fa-solid fa-arrow-right ms-2"></i></button>
+          </form>
         {% endif %}
-      </p>
+      </div>
     </div>
   {% endif %}
   {# 工单详情。 #}
@@ -116,7 +120,7 @@
       {% if reply_form.errors %}
         <div class="alert alert-danger" role="alert">{{ reply_form.errors }}</div>
       {% endif %}
-      <p class="form-text">{% translate "Your reply is visible to you and authorized staff. It does not change the ticket status or resolution." %}</p>
+      <p class="form-text">{% translate "Your reply is visible in this ticket and may be emailed to its notification recipients. It does not change the ticket status or resolution." %}</p>
     {% else %}
     <input type="hidden" name="key" value="{{ key }}" />
     <input type="hidden" name="mail" value="{{ mail }}" />
