@@ -2,6 +2,7 @@ import re
 
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
+from django.db import transaction
 from django.utils import timezone
 from django.utils.translation import gettext as _
 
@@ -21,6 +22,11 @@ from helpdesk.models import (
 )
 from helpdesk.signals import update_ticket_done
 from helpdesk.user import HelpdeskUser
+from helpdesk.workflow import (
+    WorkflowConflict,
+    validate_owner_change,
+    validate_status_change,
+)
 
 User = get_user_model()
 
@@ -259,6 +265,7 @@ def get_email_template_prefix(reassigned, follow_up: FollowUp) -> str:
         return "updated_"
 
 
+@transaction.atomic
 def update_ticket(
     user,
     ticket,
@@ -276,7 +283,23 @@ def update_ticket(
     message_id=None,
     customfields_form=None,
     submitter_reply=False,
+    handoff_reason="",
+    expected_owner=None,
 ):
+    # 先校验，再写记录；核心锁使受控接手与更新处于同一事务。
+    actual = Ticket.objects.select_for_update().get(pk=ticket.pk)
+    if (
+        actual.assigned_to_id != ticket.assigned_to_id
+        or actual.status != ticket.status
+        or actual.modified != ticket.modified
+    ):
+        raise WorkflowConflict(
+            _("The ticket changed while you were editing. Refresh before saving.")
+        )
+    new_status = validate_status_change(
+        ticket, ticket.status if new_status is None else new_status
+    )
+    validate_owner_change(ticket, user, owner, handoff_reason, expected_owner)
     # 允许在评论中使用受控的 ticket 和 queue 模板上下文。
     context = safe_template_context(ticket)
     if title is None:
@@ -302,6 +325,14 @@ def update_ticket(
     ).replace("X-HELPDESK-COMMENT-ENDVERBATIM", "%}{% endverbatim %}")
     # 渲染已中和标记的模板。
     comment = template_func(comment).render(context)
+    comment_for_notification = comment
+    if (
+        owner not in (-1, 0)
+        and owner != ticket.assigned_to_id
+        and (handoff_reason or "").strip()
+    ):
+        # 交接原因作为普通文本保存，不执行其中可能出现的模板标记。
+        comment += "\n\n" + _("Handoff reason: ") + handoff_reason.strip()
 
     # 先验证显式的新分派，失败前不能写入处理记录或状态。
     # 未修改的历史处理人不阻止补充评论，管理员可另行转派或清空。
@@ -431,8 +462,11 @@ def update_ticket(
                     new_value=_("Completed") if changed == "completed" else _("To do"),
                 )
 
-    should_update_resolution = new_status == Ticket.RESOLVED_STATUS or (
+    should_update_resolution = (
+        new_status == Ticket.RESOLVED_STATUS and old_status != new_status
+    ) or (
         new_status == Ticket.CLOSED_STATUS
+        and old_status != new_status
         and (
             ticket.resolution is None
             or (old_status == Ticket.REOPENED_STATUS and bool(comment))
@@ -446,7 +480,10 @@ def update_ticket(
     context = safe_template_context(ticket)
     context.update(
         resolution=ticket.resolution,
-        comment=f.comment,
+        # 未公开的交接原因保存在记录中，不混入可能发送给提交人的通知正文。
+        comment=comment_for_notification
+        if handoff_reason and not public
+        else f.comment,
     )
 
     messages_sent_to = set()

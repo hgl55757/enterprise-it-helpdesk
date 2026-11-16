@@ -105,6 +105,7 @@ from helpdesk.update_ticket import (
 from helpdesk.user import HelpdeskUser
 from helpdesk.views import abstract_views
 from helpdesk.views.permissions import MustBeStaffMixin
+from helpdesk.workflow import WorkflowConflict, validate_status_change
 
 from ..lib import format_time_spent
 from ..templated_email import send_templated_mail
@@ -522,7 +523,25 @@ def take_ticket(request, ticket_id):
             HelpdeskUser(request.user).accessible_tickets().select_for_update(),
             pk=ticket_id,
         )
-        update_ticket(request.user, ticket, owner=request.user.pk)
+        if ticket.assigned_to_id == request.user.pk:
+            return return_to_ticket(request.user, ticket)
+        expected_owner = request.POST.get("expected_owner")
+        if expected_owner is None and ticket.assigned_to_id is None:
+            expected_owner = 0
+        try:
+            update_ticket(
+                request.user,
+                ticket,
+                owner=request.user.pk,
+                handoff_reason=request.POST.get(
+                    "reason", request.POST.get("handoff_reason", "")
+                ),
+                expected_owner=expected_owner,
+            )
+        except WorkflowConflict as error:
+            return HttpResponse("; ".join(error.messages), status=409)
+        except ValidationError as error:
+            return HttpResponseBadRequest("; ".join(error.messages))
     return return_to_ticket(request.user, ticket)
 
 
@@ -788,7 +807,9 @@ def update_ticket_view(request, ticket_id, *args, **kwargs):
 
 def save_ticket_update(form, ticket, user):
     comment = form.data.get("comment", "")
-    new_status = int(form.data.get("new_status", ticket.status))
+    new_status = validate_status_change(
+        ticket, form.data.get("new_status", ticket.status)
+    )
     title = form.cleaned_data.get("title", ticket.title)
     owner = int(form.data.get("owner", -1))
     priority = int(form.cleaned_data.get("priority", ticket.priority))
@@ -850,6 +871,8 @@ def save_ticket_update(form, ticket, user):
         due_date=due_date,
         new_checklists=new_checklists,
         customfields_form=customfields_form,
+        handoff_reason=form.data.get("handoff_reason", ""),
+        expected_owner=form.data.get("expected_owner"),
     )
 
     return ticket
@@ -868,6 +891,7 @@ def return_to_ticket(user, ticket):
 
 @helpdesk_staff_member_required
 @require_POST
+@transaction.atomic
 def mass_update(request):
     tickets = request.POST.getlist("ticket_id")
     action = request.POST.get("action", None)
@@ -907,8 +931,31 @@ def mass_update(request):
             + "&".join([f"tickets={ticket_id}" for ticket_id in tickets])
         )
 
+    if action == "assign" and user is None:
+        return HttpResponseBadRequest(
+            _("Select an active user eligible for ticket assignment.")
+        )
     huser = HelpdeskUser(request.user)
-    for t in Ticket.objects.filter(id__in=tickets):
+    selected = list(
+        Ticket.objects.filter(
+            id__in=tickets, queue__in=huser.accessible_queues()
+        ).select_for_update()
+    )
+    if (
+        action == "assign"
+        and user.pk == request.user.pk
+        and any(t.assigned_to_id not in (None, request.user.pk) for t in selected)
+    ):
+        return HttpResponseBadRequest(
+            _("Take over assigned tickets individually and provide a handoff reason.")
+        )
+    if action in ("close", "close_public"):
+        try:
+            for t in selected:
+                validate_status_change(t, Ticket.CLOSED_STATUS)
+        except ValidationError as error:
+            return HttpResponseBadRequest("; ".join(error.messages))
+    for t in selected:
         if not huser.can_access_queue(t.queue):
             continue
 
@@ -1567,7 +1614,16 @@ class UpdateTicketView(
         except PermissionDenied:
             return redirect_to_login(self.request.path, settings.LOGIN_URL)
         # 不调用父类实现，避免它执行表单的 save() 方法
-        save_ticket_update(form, self.ticket, self.request.user)
+        try:
+            save_ticket_update(form, self.ticket, self.request.user)
+        except WorkflowConflict as error:
+            form.add_error(None, error)
+            response = self.form_invalid(form)
+            response.status_code = 409
+            return response
+        except ValidationError as error:
+            form.add_error(None, error)
+            return self.form_invalid(form)
         return return_to_ticket(self.request.user, self.ticket)
 
 
@@ -2497,6 +2553,16 @@ def kanban_update_ticket(request, ticket_id):
     valid_statuses = [s for s, _ in Ticket.STATUS_CHOICES]
     if new_status not in valid_statuses:
         return JsonResponse({"error": "Invalid status"}, status=400)
-    ticket.status = new_status
-    ticket.save(update_fields=["status", "modified"])
+    if new_status == ticket.status:
+        return JsonResponse({"status": "ok", "new_status": new_status})
+    try:
+        update_ticket(
+            request.user,
+            ticket,
+            new_status=new_status,
+            comment=_("Status updated from kanban"),
+            public=False,
+        )
+    except ValidationError as error:
+        return JsonResponse({"error": "; ".join(error.messages)}, status=400)
     return JsonResponse({"status": "ok", "new_status": new_status})

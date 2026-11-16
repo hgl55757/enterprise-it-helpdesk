@@ -48,7 +48,7 @@
     {{ ticket.get_markdown|num_to_link }}
     {% if ticket.resolution %}
       <div class="alert alert-success" role="alert">
-        <h4 class="alert-heading">{% translate "Resolution" %}</h4>
+        <h4 class="alert-heading">{% if ticket.status == ticket.OPEN_STATUS or ticket.status == ticket.REOPENED_STATUS %}上次解决方案（本工单仍需处理）{% else %}{% translate "Resolution" %}{% endif %}</h4>
         <p>{{ ticket.get_resolution_markdown|linebreaksbr }}</p>
         <hr />
         <div class="mb-0">
@@ -88,6 +88,7 @@
         <form method="post" action="{% url 'helpdesk:update' ticket.id %}">
           {% csrf_token %}
           <input type="hidden" name="ticket_id" value="{{ ticket.id }}" />
+          <input type="hidden" name="expected_owner" value="{{ ticket.assigned_to_id|default_if_none:0 }}" />
           {# 隐藏当前队列和优先级值，使其保持不变。 #}
           <input type="hidden" name="queue" value="{{ ticket.queue.id }}" />
           <input type="hidden" name="priority" value="{{ ticket.priority }}" />
@@ -123,6 +124,10 @@
               </button>
             </div>
           </div>
+          {% if ticket.assigned_to_id and ticket.assigned_to_id != request.user.pk %}
+            <label class="form-label small mt-2" for="quick-handoff-reason">接手原因（分派给自己时必填）</label>
+            <input class="form-control form-control-sm" id="quick-handoff-reason" name="handoff_reason" placeholder="例如：代班或协助处理" />
+          {% endif %}
         </form>
       </div>
       <div class="col">

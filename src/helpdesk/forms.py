@@ -125,6 +125,15 @@ class SubmitterReplyForm(forms.Form):
     )
 
 
+class SubmitterReopenForm(forms.Form):
+    reason = forms.CharField(
+        label="重新打开原因",
+        strip=True,
+        widget=forms.Textarea(attrs={"class": "form-control", "rows": 3}),
+    )
+    expected_status = forms.IntegerField(widget=forms.HiddenInput)
+
+
 class EditTicketForm(CustomFieldMixin, forms.ModelForm):
     class Meta:
         model = Ticket

@@ -88,6 +88,11 @@ if helpdesk_settings.HELPDESK_UI_ENABLED:
             public.submitter_reply,
             name="submitter_reply",
         ),
+        path(
+            "tickets/<int:ticket_id>/reopen/",
+            public.submitter_reopen,
+            name="submitter_reopen",
+        ),
         path("tickets/<int:ticket_id>/take/", staff.take_ticket, name="take"),
         path("tickets/<int:ticket_id>/close/", staff.close_ticket, name="close"),
         path(

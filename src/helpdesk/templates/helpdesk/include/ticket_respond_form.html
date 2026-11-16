@@ -2,6 +2,10 @@
 
 <form method="post" action="{% url 'helpdesk:update' ticket.id %}" enctype="multipart/form-data" id="ticket-respond-form">
   {% csrf_token %}
+    <input type="hidden" name="expected_owner" value="{{ ticket.assigned_to_id|default_if_none:0 }}" />
+    {% if ticket.assigned_to_id and ticket.assigned_to_id != request.user.pk %}
+      <div class="mb-3"><label class="form-label" for="respond-handoff-reason">交接原因（接手为本人时必填）</label><input class="form-control" id="respond-handoff-reason" name="handoff_reason" value="{{ xform.handoff_reason }}" /></div>
+    {% endif %}
   <div class="row">
     <div class="col-12 col-md-8 col-lg-5">
 

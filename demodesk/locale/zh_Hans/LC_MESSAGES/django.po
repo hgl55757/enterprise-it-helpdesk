@@ -1775,3 +1775,36 @@ msgstr "报修设备"
 
 msgid "Requester department at creation"
 msgstr "创建时请求人部门"
+
+msgid "Invalid ticket status."
+msgstr "工单状态无效，请刷新后重试。"
+
+msgid "Resolve the dependent tickets before resolving or closing this ticket."
+msgstr "请先处理未完成的依赖工单，再解决或关闭本工单。"
+
+msgid "Refresh the ticket and confirm its current handler."
+msgstr "请刷新工单并确认当前处理人后再操作。"
+
+msgid "The handler has changed. Refresh the ticket before assigning it."
+msgstr "处理人已经改变，请刷新后重新确认分派。"
+
+msgid "Enter a handoff reason before taking over another handler's ticket."
+msgstr "接手他人负责的工单前，请填写交接原因。"
+
+msgid "Handoff reason: "
+msgstr "交接原因："
+
+msgid "The ticket status has changed. Refresh before reopening it."
+msgstr "工单状态已经改变，请刷新后再重新打开。"
+
+msgid "Ticket reopened by submitter: "
+msgstr "提交人重新打开工单："
+
+msgid "Take over assigned tickets individually and provide a handoff reason."
+msgstr "已有处理人的工单请逐张接手并填写交接原因，不能批量绕过。"
+
+msgid "Status updated from kanban"
+msgstr "从看板更新工单状态"
+
+msgid "The ticket changed while you were editing. Refresh before saving."
+msgstr "工单在编辑期间已经改变，请刷新后重新确认保存。"

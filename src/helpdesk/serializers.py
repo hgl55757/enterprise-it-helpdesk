@@ -1,7 +1,8 @@
 from django.contrib.auth import get_user_model, password_validation
 from django.core.exceptions import ValidationError as DjangoValidationError
+from django.db import transaction
 from rest_framework import serializers
-from rest_framework.exceptions import ValidationError
+from rest_framework.exceptions import APIException, ValidationError
 
 from itservice.services import reportable_assets
 
@@ -10,6 +11,7 @@ from .lib import format_time_spent, validate_ticket_owner
 from .models import CustomField, FollowUp, FollowUpAttachment, Ticket
 from .update_ticket import update_ticket
 from .user import HelpdeskUser
+from .workflow import WorkflowConflict, validate_owner_change, validate_status_change
 
 
 class DatatablesTicketSerializer(serializers.ModelSerializer):
@@ -126,16 +128,19 @@ class FollowUpSerializer(serializers.ModelSerializer):
             user = validated_data["user"]
         else:
             user = self.context["request"].user
-        return update_ticket(
-            user=user,
-            ticket=validated_data["ticket"],
-            title=validated_data.get("title", None),
-            comment=validated_data.get("comment", ""),
-            files=validated_data.get("attachments", None),
-            public=validated_data.get("public", False),
-            new_status=validated_data.get("new_status", None),
-            time_spent=validated_data.get("time_spent", None),
-        )
+        try:
+            return update_ticket(
+                user=user,
+                ticket=validated_data["ticket"],
+                title=validated_data.get("title", None),
+                comment=validated_data.get("comment", ""),
+                files=validated_data.get("attachments", None),
+                public=validated_data.get("public", False),
+                new_status=validated_data.get("new_status", None),
+                time_spent=validated_data.get("time_spent", None),
+            )
+        except DjangoValidationError as error:
+            raise ValidationError(error.messages) from error
 
 
 class UserSerializer(serializers.ModelSerializer):
@@ -236,7 +241,19 @@ class PublicTicketListingSerializer(BaseTicketSerializer):
         return obj.kbitem.title if obj.kbitem else ""
 
 
+class TicketAPIConflict(APIException):
+    status_code = 409
+    default_detail = "工单已改变，请刷新后再操作。"
+
+
 class TicketSerializer(BaseTicketSerializer):
+    handoff_reason = serializers.CharField(
+        required=False, allow_blank=True, write_only=True
+    )
+    expected_owner = serializers.IntegerField(
+        required=False, min_value=0, write_only=True
+    )
+
     requester = serializers.PrimaryKeyRelatedField(
         queryset=get_user_model().objects.filter(is_active=True),
         required=False,
@@ -257,6 +274,23 @@ class TicketSerializer(BaseTicketSerializer):
             requester = attrs.get("requester") or self.context["request"].user
             if not reportable_assets(requester).filter(pk=attrs["asset"].pk).exists():
                 raise ValidationError({"asset": "该设备不在实际请求人可报修范围内。"})
+        if self.instance:
+            try:
+                validate_status_change(
+                    self.instance, attrs.get("status", self.instance.status)
+                )
+                owner = attrs.get("assigned_to", self.instance.assigned_to)
+                validate_owner_change(
+                    self.instance,
+                    self.context["request"].user,
+                    owner.pk if owner else 0,
+                    attrs.get("handoff_reason", ""),
+                    attrs.get("expected_owner"),
+                )
+            except WorkflowConflict as error:
+                raise TicketAPIConflict(error.messages) from error
+            except DjangoValidationError as error:
+                raise ValidationError(error.messages) from error
         return attrs
 
     def validate_assigned_to(self, value):
@@ -289,6 +323,8 @@ class TicketSerializer(BaseTicketSerializer):
             "asset",
             "created_by",
             "requester_department",
+            "handoff_reason",
+            "expected_owner",
         )
         read_only_fields = ("created_by", "requester_department")
 
@@ -327,7 +363,45 @@ class TicketSerializer(BaseTicketSerializer):
 
         raise ValidationError(ticket_form.errors)
 
+    @transaction.atomic
     def update(self, instance, validated_data):
-        instance = super().update(instance, validated_data)
-        instance.save_custom_field_values(validated_data)
-        return instance
+        reason = validated_data.pop("handoff_reason", "")
+        expected_owner = validated_data.pop("expected_owner", None)
+        ticket = Ticket.objects.select_for_update().get(pk=instance.pk)
+        if not HelpdeskUser(self.context["request"].user).can_access_ticket(ticket):
+            from django.core.exceptions import PermissionDenied
+
+            raise PermissionDenied
+        target = validated_data.get("status", ticket.status)
+        owner = validated_data.get("assigned_to", ticket.assigned_to)
+        owner_id = owner.pk if owner else 0
+        if (
+            "assigned_to" in validated_data
+            and ticket.assigned_to_id != instance.assigned_to_id
+        ):
+            raise TicketAPIConflict()
+        try:
+            validate_status_change(ticket, target)
+            validate_owner_change(
+                ticket, self.context["request"].user, owner_id, reason, expected_owner
+            )
+            if target != ticket.status or owner_id != (ticket.assigned_to_id or 0):
+                update_ticket(
+                    self.context["request"].user,
+                    ticket,
+                    new_status=target,
+                    owner=owner_id,
+                    comment=validated_data.get("resolution") or "",
+                    public=False,
+                    handoff_reason=reason,
+                    expected_owner=expected_owner,
+                )
+                validated_data.pop("status", None)
+                validated_data.pop("assigned_to", None)
+        except WorkflowConflict as error:
+            raise TicketAPIConflict(error.messages) from error
+        except DjangoValidationError as error:
+            raise ValidationError(error.messages) from error
+        ticket = super().update(ticket, validated_data)
+        ticket.save_custom_field_values(validated_data)
+        return ticket

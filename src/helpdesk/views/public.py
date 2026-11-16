@@ -30,7 +30,7 @@ from django.views.generic.edit import FormView
 
 from helpdesk import settings as helpdesk_settings
 from helpdesk.decorators import is_helpdesk_staff, protect_view
-from helpdesk.forms import SubmitterReplyForm
+from helpdesk.forms import SubmitterReopenForm, SubmitterReplyForm
 from helpdesk.lib import text_is_spam
 from helpdesk.models import Queue, Ticket, TicketChange, UserSettings
 from helpdesk.user import huser_from_request
@@ -284,6 +284,17 @@ class ViewTicket(TemplateView):
                 and self.request.user.is_active
                 and ticket.submitter_id == self.request.user.pk
             ),
+            "can_submitter_reopen": (
+                self.request.user.is_authenticated
+                and self.request.user.is_active
+                and ticket.submitter_id == self.request.user.pk
+                and ticket.status in (Ticket.RESOLVED_STATUS, Ticket.CLOSED_STATUS)
+            ),
+            "reopen_form": getattr(
+                self,
+                "reopen_form",
+                SubmitterReopenForm(initial={"expected_status": ticket.status}),
+            ),
             "reply_form": reply_form
             if reply_form is not None
             else SubmitterReplyForm(),
@@ -342,6 +353,54 @@ def close_ticket(request, ticket_id):
             reverse("helpdesk:public_view") + "?ticket=" + str(ticket.pk)
         )
     return HttpResponseRedirect(ticket.ticket_url)
+
+
+@login_required
+@require_POST
+@csrf_protect
+def submitter_reopen(request, ticket_id):
+    if not request.user.is_active:
+        raise PermissionDenied
+    ticket = get_object_or_404(Ticket, pk=ticket_id, submitter=request.user)
+    form = SubmitterReopenForm(request.POST)
+    if form.is_valid():
+        with transaction.atomic():
+            ticket = get_object_or_404(
+                Ticket.objects.select_for_update(), pk=ticket_id, submitter=request.user
+            )
+            if ticket.status != form.cleaned_data[
+                "expected_status"
+            ] or ticket.status not in (Ticket.RESOLVED_STATUS, Ticket.CLOSED_STATUS):
+                return HttpResponse(
+                    _("The ticket status has changed. Refresh before reopening it."),
+                    status=409,
+                )
+            from helpdesk.lib import validate_ticket_owner
+            from helpdesk.update_ticket import update_ticket
+
+            owner = -1
+            if ticket.assigned_to_id:
+                try:
+                    validate_ticket_owner(ticket.assigned_to)
+                except ValidationError:
+                    owner = 0
+            update_ticket(
+                request.user,
+                ticket,
+                comment=_("Ticket reopened by submitter: ")
+                + form.cleaned_data["reason"],
+                public=True,
+                new_status=Ticket.REOPENED_STATUS,
+                owner=owner,
+                submitter_reply=True,
+            )
+        return HttpResponseRedirect(
+            reverse("helpdesk:public_view") + "?ticket=" + str(ticket.pk)
+        )
+    view = ViewTicket()
+    view.setup(request)
+    view.reopen_form = form
+    return view.render_ticket(ticket, ticket.submitter_email or "", "", status=400)
 
 
 @login_required

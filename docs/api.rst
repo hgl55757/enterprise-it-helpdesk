@@ -148,3 +148,31 @@ fields are read-only. ``requester`` is a write-only input, not an email lookup.
 Normal ticket permissions still apply. The update API does not permit changing
 the existing requester or asset; these corrections require a separately audited
 workflow. Existing notification email and secret-link behavior remains intact.
+
+
+Workflow actions in this repository
+------------------------------------
+
+A ticket PATCH that directly assigns another handler's ticket to the caller
+requires write-only ``handoff_reason`` (nonblank) and ``expected_owner`` (the
+previous handler ID). A stale handler returns HTTP 409. Ordinary reassignment
+to third parties and clearing the handler retain their existing behavior.
+These write-only fields are not top-level response fields; the authorized
+staff audit record contains the reason. API assignment/status audit records
+are internal by default; explicit ``resolution`` updates retain their field
+semantics. Internal handoff reasons are excluded from the new submitter
+notification comment context, without changing the existing global email
+configuration.
+
+Status writes validate that the status value exists and that unfinished
+dependencies do not block an actual transition into resolved or closed.
+Display-only FLOW choices have not been converted into a new universal hard
+restriction. State/handler updates create follow-up audit records; historical
+follow-up edits remain distinct from changing the ticket's current state.
+
+The session-authenticated browser endpoint ``POST /tickets/<id>/reopen/``
+requires the actual account submitter, a nonblank ``reason``, ``expected_status``
+and CSRF protection. It accepts resolved or closed tickets, reopens them,
+retains the previous solution and clears an ineligible handler. Email/secret
+links do not grant this account-only action. A stale status returns HTTP 409;
+invalid input returns a form error. No migration is required for these actions.

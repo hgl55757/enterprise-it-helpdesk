@@ -13,7 +13,7 @@
   <p class="bg-body-tertiary rounded p-3">{{ ticket.description|force_escape|urlizetrunc:50|linebreaksbr }}</p>
   {% if ticket.resolution %}
     <div class="alert alert-success" role="alert">
-      <h4 class="alert-heading">{% translate "Resolution" %}</h4>
+      <h4 class="alert-heading">{% if ticket.status == ticket.OPEN_STATUS or ticket.status == ticket.REOPENED_STATUS %}上次解决方案（本工单仍需处理）{% else %}{% translate "Resolution" %}{% endif %}</h4>
       <p>{{ ticket.get_resolution_markdown|linebreaksbr }}</p>
       <hr />
       <div class="mb-0">
@@ -113,6 +113,19 @@
         </li>
       {% endfor %}
     </ul>
+  {% endif %}
+  {% if can_submitter_reopen %}
+    <div class="card mb-4"><div class="card-body">
+      <h3 class="fs-5">问题仍未解决？重新打开工单</h3>
+      <p class="text-body-secondary">说明原因后继续处理原工单，历史解决方案会保留。</p>
+      <form method="post" action="{% url 'helpdesk:submitter_reopen' ticket.pk %}">
+        {% csrf_token %}{{ reopen_form.expected_status }}
+        {% if reopen_form.errors %}<div class="alert alert-danger" role="alert">{{ reopen_form.errors }}</div>{% endif %}
+        <label class="form-label" for="{{ reopen_form.reason.id_for_label }}">重新打开原因</label>
+        {{ reopen_form.reason }}
+        <button class="btn btn-outline-primary mt-3" type="submit">重新打开工单</button>
+      </form>
+    </div></div>
   {% endif %}
   {# 公开评论或解决方案确认表单。 #}
   <form method="post" action="{% if can_submitter_reply %}{% url 'helpdesk:submitter_reply' ticket.id %}{% else %}{% url 'helpdesk:update' ticket.id %}{% endif %}" enctype='multipart/form-data'>

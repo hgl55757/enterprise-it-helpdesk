@@ -4,7 +4,7 @@
 
 已完成账号提交人关联、私有评论保护、提交人回复、分派资格校验、附件错误清理及领取/关闭的 POST 保护。企业扩展 `itservice` 提供部门、员工资料、设备档案、设备报修选择、工作人员代报和按工单权限过滤的维修历史。
 
-新功能不会替旧工单猜测设备、部门或创建者。现有工作人员协作与合法跨组分派继续保留；统一状态动作、直接重开及后续 SLA 等仍按开发路线推进，不能将已有测试通过视为全部业务功能已完成。
+新功能不会替旧工单猜测设备、部门或创建者。现有工作人员协作与合法跨组分派继续保留；账号提交人直接重开、直接接手交接校验和基本状态/依赖校验已落地；剩余流程约束及 SLA 等仍按开发路线推进，不能将已有测试通过视为全部业务功能已完成。
 
 ## 本地运行
 
@@ -38,6 +38,20 @@ corepack.cmd yarn install
 
 ```powershell
 .\.venv\Scripts\python.exe -X utf8 quicktest.py tests.test_business_models tests.test_business_workflows -v 2
+```
+
+## 工单动作
+
+已解决或已关闭工单的账号提交人可填写原因直接重开。有效邮件密钥不授予这个账号专用动作；原查看和确认关闭能力保留。
+
+工作人员直接接手他人负责的工单时，需提供交接原因及预期旧处理人。页面已携带旧值，API 使用只写参数 `handoff_reason` 和 `expected_owner`；已被别人修改的工单返回冲突提示。批量接手已经分派给他人的工单需改为逐张操作。普通转派和取消分派仍保留原能力，不声称所有分派变更都强制原因。
+
+基本状态校验在核心、API、详情、批量关闭和看板中复用；不硬化全部页面 FLOW 选项。工作人员普通同状态评论不会覆盖旧解决方案。更多接口约定见 `docs/api.rst`。
+
+动作回归测试：
+
+```powershell
+.\.venv\Scripts\python.exe -X utf8 quicktest.py tests.test_workflow_actions tests.test_workflow_entrypoints tests.test_workflow_races -v 2
 ```
 
 ## 版本控制

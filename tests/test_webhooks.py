@@ -5,6 +5,7 @@ import logging
 import os
 import threading
 from http import HTTPStatus
+from unittest.mock import patch
 
 import requests
 from django.contrib.auth.models import User
@@ -92,6 +93,10 @@ class WebhookTest(APITestCase):
         )
 
     def setUp(self):
+        # Webhook 地址仅属于本测试，必须恢复，不能污染后续业务测试。
+        environment = patch.dict(os.environ)
+        environment.start()
+        self.addCleanup(environment.stop)
         staff_user = User.objects.create_user(username="test", is_staff=True)
         CustomField(
             name="my_custom_field",
@@ -103,6 +108,7 @@ class WebhookTest(APITestCase):
     def test_test_server(self):
         server = WebhookServer(("localhost", 8123), WebhookRequestHandler)
         server.start()
+        self.addCleanup(server.stop)
         requests.post("http://localhost:8123/new-ticket", json={"foo": "bar"})
         handled_webhook_requests = requests.get(
             "http://localhost:8123/get-past-requests"
@@ -110,7 +116,6 @@ class WebhookTest(APITestCase):
         self.assertEqual(
             handled_webhook_requests["new_ticket_requests"][-1]["foo"], "bar"
         )
-        server.stop()
 
     def test_create_ticket_and_followup_via_api(self):
         server = WebhookServer(("localhost", 8124), WebhookRequestHandler)
@@ -121,6 +126,7 @@ class WebhookTest(APITestCase):
             "http://localhost:8124/followup ,  http://localhost:8124/followup-1"
         )
         server.start()
+        self.addCleanup(server.stop)
 
         response = self.client.post(
             "/api/tickets/",
@@ -175,7 +181,9 @@ class WebhookTest(APITestCase):
                 "custom_my_custom_field",
                 "description",
                 "due_date",
+                "expected_owner",
                 "followup_set",
+                "handoff_reason",
                 "id",
                 "merged_to",
                 "on_hold",
@@ -222,8 +230,6 @@ class WebhookTest(APITestCase):
             "Test comment",
         )
 
-        server.stop()
-
     def test_create_ticket_and_followup_via_email(self):
         from helpdesk import email
 
@@ -233,6 +239,7 @@ class WebhookTest(APITestCase):
         )
         os.environ["HELPDESK_FOLLOWUP_WEBHOOK_URLS"] = "http://localhost:8125/followup"
         server.start()
+        self.addCleanup(server.stop)
 
         class MockMessage(dict):
             def __init__(self, **kwargs):
@@ -312,5 +319,3 @@ class WebhookTest(APITestCase):
             handled_webhook_requests["follow_up_requests"][-1]["ticket"]["id"],
             ticket_id,
         )
-
-        server.stop()
