@@ -1,6 +1,6 @@
 """只读运营统计：创建日期选取工单，统一权限和同一观察时刻。"""
 
-from datetime import datetime, time, timedelta
+from datetime import date, datetime, time, timedelta
 
 from django import forms
 from django.contrib.auth.decorators import login_required
@@ -21,11 +21,19 @@ from .models import SlaCycle, TicketSLA
 class ReportFilterForm(forms.Form):
     start = forms.DateField(
         label="创建日期起",
-        widget=forms.DateInput(attrs={"type": "date", "class": "form-control"}),
+        required=False,
+        error_messages={"invalid": "请输入有效日期。"},
+        widget=forms.DateInput(
+            format="%Y-%m-%d", attrs={"type": "date", "class": "form-control"}
+        ),
     )
     end = forms.DateField(
         label="创建日期止",
-        widget=forms.DateInput(attrs={"type": "date", "class": "form-control"}),
+        required=False,
+        error_messages={"invalid": "请输入有效日期。"},
+        widget=forms.DateInput(
+            format="%Y-%m-%d", attrs={"type": "date", "class": "form-control"}
+        ),
     )
     queue = forms.ModelChoiceField(
         label="服务队列",
@@ -35,8 +43,22 @@ class ReportFilterForm(forms.Form):
         widget=forms.Select(attrs={"class": "form-select"}),
     )
 
-    def __init__(self, *args, queues, **kwargs):
-        super().__init__(*args, **kwargs)
+    def __init__(self, data=None, *args, queues, **kwargs):
+        if data is not None:
+            data = data.copy()
+            today = timezone.localdate()
+            if not str(data.get("end") or "").strip():
+                data["end"] = today.isoformat()
+            if not str(data.get("start") or "").strip():
+                try:
+                    end = self.base_fields["end"].clean(data["end"])
+                except forms.ValidationError:
+                    # 保留非法输入，由正式字段校验展示错误，不静默替换。
+                    end = today
+                data["start"] = date.fromordinal(
+                    max(1, end.toordinal() - 29)
+                ).isoformat()
+        super().__init__(data, *args, **kwargs)
         self.fields["queue"].queryset = queues
 
     def clean(self):
@@ -179,11 +201,7 @@ def service_report(request):
     queues = Queue.objects.filter(
         pk__in=tickets.order_by().values("queue_id")
     ).order_by("title", "pk")
-    today = timezone.localdate()
-    form = ReportFilterForm(
-        request.GET or {"start": today - timedelta(days=29), "end": today},
-        queues=queues,
-    )
+    form = ReportFilterForm(request.GET, queues=queues)
     report = None
     if form.is_valid():
         start = timezone.make_aware(

@@ -6,7 +6,7 @@ from unittest.mock import patch
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Permission
 from django.db import connection
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
@@ -244,3 +244,53 @@ class ServiceReportTests(TestCase):
         with CaptureQueriesContext(connection) as queries:
             build_report(Ticket.objects.all(), self.at)
         self.assertLessEqual(len(queries), 6)
+
+    @override_settings(LANGUAGE_CODE="zh-hans")
+    def test_default_dates_render_as_iso_values_in_browser_date_inputs(self):
+        today = timezone.localdate()
+        response = self.client.get(self.url)
+        self.assertContains(
+            response,
+            'name="start" value="' + (today - timedelta(days=29)).isoformat() + '"',
+        )
+        self.assertContains(response, 'name="end" value="' + today.isoformat() + '"')
+        self.assertNotIn(
+            "required", response.context["filter_form"]["start"].field.widget.attrs
+        )
+        self.assertFalse(response.context["filter_form"].fields["start"].required)
+
+    def test_selecting_only_queue_applies_default_dates(self):
+        self.ticket()
+        response = self.client.get(self.url, {"queue": self.queue.pk})
+        self.assertEqual(response.context["report"]["summary"]["total"], 1)
+        form = response.context["filter_form"]
+        self.assertEqual(form.cleaned_data["end"], timezone.localdate())
+        self.assertEqual(
+            form.cleaned_data["start"], timezone.localdate() - timedelta(days=29)
+        )
+
+    def test_only_end_date_selects_thirty_days_ending_on_that_date(self):
+        end = timezone.localdate() - timedelta(days=45)
+        response = self.client.get(self.url, {"end": end.isoformat()})
+        self.assertIsNotNone(response.context["report"])
+        form = response.context["filter_form"]
+        self.assertEqual(form.cleaned_data["end"], end)
+        self.assertEqual(form.cleaned_data["start"], end - timedelta(days=29))
+
+    def test_only_start_date_defaults_end_to_today(self):
+        start = timezone.localdate() - timedelta(days=5)
+        response = self.client.get(self.url, {"start": start.isoformat()})
+        self.assertIsNotNone(response.context["report"])
+        form = response.context["filter_form"]
+        self.assertEqual(form.cleaned_data["start"], start)
+        self.assertEqual(form.cleaned_data["end"], timezone.localdate())
+
+    def test_cleared_dates_are_filled_but_invalid_date_is_not_hidden(self):
+        response = self.client.get(self.url, {"start": " ", "end": ""})
+        self.assertIsNotNone(response.context["report"])
+        self.assertEqual(
+            response.context["filter_form"].cleaned_data["end"], timezone.localdate()
+        )
+        invalid = self.client.get(self.url, {"end": "bad"})
+        self.assertIsNone(invalid.context["report"])
+        self.assertContains(invalid, "请输入有效日期。")
