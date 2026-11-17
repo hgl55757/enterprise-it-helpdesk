@@ -1,0 +1,68 @@
+name: ${ITSERVICE_COMPOSE_PROJECT:-enterprise-it-helpdesk-production}
+x-runtime: &runtime
+  image: enterprise-it-helpdesk-production:local
+  build:
+    context: ..
+    dockerfile: devops/Dockerfile.production
+  env_file: ../.env.production
+  environment:
+    DJANGO_SETTINGS_MODULE: demodesk.config.production_settings
+    POSTGRES_HOST: postgres
+    POSTGRES_PORT: "5432"
+    CELERY_BROKER_URL: redis://redis:6379/0
+    CELERY_RESULT_BACKEND: redis://redis:6379/1
+  volumes: [media_data:/data/media]
+  restart: unless-stopped
+  init: true
+  depends_on:
+    postgres: {condition: service_healthy}
+    redis: {condition: service_healthy}
+    init-data: {condition: service_completed_successfully}
+services:
+  postgres:
+    image: postgres:17-alpine
+    env_file: ../.env.production
+    volumes: [postgres_data:/var/lib/postgresql/data]
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+  redis:
+    image: redis:7.4-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes: [redis_data:/data]
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+  init-data:
+    image: enterprise-it-helpdesk-production:local
+    user: "0:0"
+    command: ["python", "-c", "import os; os.chown('/data/media',10001,10001); os.chown('/data/beat',10001,10001)"]
+    volumes: [media_data:/data/media, beat_data:/data/beat]
+  app:
+    <<: *runtime
+    ports: ["127.0.0.1:${HELPDESK_HTTP_PORT:-8002}:8000"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/business/health/ready/',timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+  worker:
+    <<: *runtime
+    command: ["celery", "-A", "demodesk.config.celery:app", "worker", "--loglevel=INFO", "--concurrency=1"]
+  beat:
+    <<: *runtime
+    profiles: ["automation"]
+    command: ["celery", "-A", "demodesk.config.celery:app", "beat", "--loglevel=INFO", "--schedule=/data/beat/schedule"]
+    volumes: [beat_data:/data/beat]
+volumes:
+  postgres_data:
+  redis_data:
+  media_data:
+  beat_data:

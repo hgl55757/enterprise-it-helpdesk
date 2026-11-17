@@ -24,3 +24,9 @@ dockerized/docker.env
 .vscode/
 .ruff_cache/
 .pytest_cache/
+
+# Fresh production assets are built from yarn.lock; keep tracked legacy resources
+src/helpdesk/static/helpdesk/vendor/*
+!src/helpdesk/static/helpdesk/vendor/timeline3/
+!src/helpdesk/static/helpdesk/vendor/timeline3/**
+!src/helpdesk/static/helpdesk/vendor/README.md

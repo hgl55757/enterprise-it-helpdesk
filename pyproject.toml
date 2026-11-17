@@ -57,6 +57,7 @@ classifiers = [
 ]
 
 [project.optional-dependencies]
+deployment = ["gunicorn>=23,<26", "whitenoise>=6.9,<7"]
 enterprise = ["celery[redis]>=5.5,<6", "psycopg[binary]>=3.2,<4"]
 teams = [
     "pinax_teams",

@@ -1,6 +1,6 @@
 {% extends "helpdesk/public_base.html" %}
 
-{% load i18n humanize static helpdesk_util ticket_to_link %}
+{% load i18n humanize static helpdesk_util ticket_to_link attachment_urls %}
 
 {% block helpdesk_title %}
   {% translate "View a Ticket" %}
@@ -103,7 +103,7 @@
                 <div class="attachments">
                   <ul>
               {% endif %}
-              <li><a href='{{ attachment.file.url }}'>{{ attachment.filename }}</a> ({{ attachment.mime_type }}, {{ attachment.size|filesizeformat }})</li>
+              <li><a href='{% attachment_download_url attachment %}'>{{ attachment.filename }}</a> ({{ attachment.mime_type }}, {{ attachment.size|filesizeformat }})</li>
               {% if forloop.last %}
                 </ul>
                 </div>

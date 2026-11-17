@@ -100,3 +100,8 @@ Docker不在PATH时用 `--docker "<docker.exe绝对路径>"`。本机安装位�
 ## 服务运营报表
 
 工作人员侧栏“服务运营报表”，地址 `/business/reports/service/`；原有“报表”页面也有入口。默认最近30个自然日，按工单创建时间选样本，日期含起止日。详细口径见 `docs/service_reports.md`。页面只读，无新增数据库迁移。
+
+
+## 独立生产配置与性能验证
+
+新增docs/production.md、Dockerfile.production、compose.production.yaml和production.env.example。生产镜像无宿主源码挂载，自动构建前端静态资源，使用Gunicorn/WhiteNoise与受控媒体下载；仍保留开发入口8001。独立验证项目使用8002和专用合成库，现已停止，未改动主业务记录。性能初始基准及条件见docs/performance/README.md。真实域名/TLS、SMTP和定期备份策略须在真实部署时配置，不能将本机验证表述为公网已上线。

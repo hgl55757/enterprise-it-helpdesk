@@ -48,3 +48,12 @@ CELERY_TASK_DEFAULT_QUEUE = os.environ.get("CELERY_TASK_DEFAULT_QUEUE", "helpdes
 
 # 两个本机端口的演练登录会话分开，避免互相替换sessionid。
 SESSION_COOKIE_NAME = "enterprise_helpdesk_pg_session"
+
+
+# 本机主入口同样保护媒体，避免DEBUG开发静态路由绕过工单权限。
+ITSERVICE_PROTECTED_MEDIA = True
+MIDDLEWARE = list(MIDDLEWARE)
+MIDDLEWARE.insert(
+    MIDDLEWARE.index("django.contrib.auth.middleware.AuthenticationMiddleware") + 1,
+    "itservice.media.ProtectedMediaMiddleware",
+)

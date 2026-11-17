@@ -227,3 +227,13 @@ Enterprise development runtime
 Docker/PostgreSQL/Redis/Celery setup and migration rehearsal instructions are
 in ``devops/README.md``. This optional development runtime uses a separate
 configuration; default SQLite startup remains available.
+
+
+Enterprise deployment and validation
+------------------------------------
+
+The isolated Gunicorn/WhiteNoise runtime, protected attachment policy and
+startup procedure are documented in ``docs/production.md``. Reproducible
+HTTP baseline conditions and results are in ``docs/performance/README.md``.
+The daily local development entry remains port 8001; the production proof
+uses independent synthetic data and does not claim a public deployment.
