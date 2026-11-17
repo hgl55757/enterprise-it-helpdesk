@@ -1,0 +1,52 @@
+{% extends "helpdesk/base.html" %}
+{% block helpdesk_title %}服务运营报表{% endblock %}
+{% block helpdesk_breadcrumb %}<li class="breadcrumb-item">报表</li><li class="breadcrumb-item active">服务运营</li>{% endblock %}
+{% block helpdesk_body %}
+<div class="service-report pb-4">
+  <div class="d-flex flex-wrap justify-content-between gap-2 align-items-start mb-3">
+    <div><h1 class="h3 mb-2">服务运营报表</h1><p class="text-body-secondary mb-0">按工单创建日期选取，汇总你有权访问的服务队列。</p></div>
+    <a href="{% url 'helpdesk:report_index' %}" class="btn btn-outline-secondary">原有统计报表</a>
+  </div>
+  <form method="get" class="row g-3 align-items-end border-bottom pb-4 mb-4">
+    {% if filter_form.errors %}
+    <div class="col-12"><div class="alert alert-danger mb-0" role="alert"><strong>请检查筛选条件：</strong>{% for error in filter_form.non_field_errors %}<div>{{ error }}</div>{% endfor %}{% for field in filter_form %}{% for error in field.errors %}<div>{{ field.label }}：{{ error }}</div>{% endfor %}{% endfor %}</div></div>
+    {% endif %}
+    {% for field in filter_form %}<div class="col-12 col-md-3"><label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}</div>{% endfor %}
+    <div class="col-12 col-md-3"><button class="btn btn-primary" type="submit">更新报表</button></div>
+  </form>
+  {% if report %}
+  <div class="d-flex flex-wrap gap-4 border-bottom pb-4 mb-4" aria-label="服务概览">
+    <div><div class="text-body-secondary">选定工单</div><div class="fs-2 fw-semibold">{{ report.summary.total }}</div></div>
+    <div><div class="text-body-secondary">待处理 / 重新打开</div><div class="fs-2 fw-semibold">{{ report.summary.active }}</div></div>
+    <div><div class="text-body-secondary">平均首次响应</div><div class="fs-4 fw-semibold mt-1">{{ report.response.average_label }}</div><small class="text-body-secondary">有效样本 {{ report.response.samples }} 张工单</small></div>
+    <div><div class="text-body-secondary">平均解决耗时</div><div class="fs-4 fw-semibold mt-1">{{ report.resolution.average_label }}</div><small class="text-body-secondary">有效样本 {{ report.resolution.samples }} 个解决轮次</small></div>
+  </div>
+  {% if not report.summary.total %}<div class="alert alert-info">当前日期与队列范围内没有可访问工单。可调整筛选条件。</div>{% endif %}
+  <div class="row g-4">
+    <section class="col-12 col-xl-7" aria-labelledby="sla-heading">
+      <h2 class="h5" id="sla-heading">服务时限</h2>
+      <div class="table-responsive"><table class="table align-middle"><thead><tr><th scope="col">统计项</th><th scope="col">超时</th><th scope="col">可判定样本</th><th scope="col">超时率</th></tr></thead><tbody>
+        <tr><th scope="row">首次响应</th><td>{{ report.response.breached }}</td><td>{{ report.response.denominator }} 张</td><td>{{ report.response.rate }}</td></tr>
+        <tr><th scope="row">解决轮次</th><td>{{ report.resolution.breached }}</td><td>{{ report.resolution.denominator }} 轮</td><td>{{ report.resolution.rate }}</td></tr>
+      </tbody></table></div>
+      <p class="small text-body-secondary">已结束等待或已超过截止的记录参与超时率；尚未到期的等待记录不进入分母。首响等待已结束但未响应：{{ report.response.ended_without_response }} 张。</p>
+      <h2 class="h5 mt-4">队列工作量</h2>
+      <div class="table-responsive"><table class="table"><thead><tr><th scope="col">服务队列</th><th scope="col">工单总数</th><th scope="col">待处理 / 重开</th></tr></thead><tbody>{% for row in report.queues %}<tr><th scope="row">{{ row.queue__title }}</th><td>{{ row.total }}</td><td>{{ row.active }}</td></tr>{% empty %}<tr><td colspan="3">没有可统计的队列。</td></tr>{% endfor %}</tbody></table></div>
+    </section>
+    <section class="col-12 col-xl-5" aria-labelledby="status-heading">
+      <h2 class="h5" id="status-heading">当前状态分布</h2>
+      <table class="table align-middle"><thead><tr><th scope="col">状态</th><th scope="col">数量</th><th scope="col">占比</th></tr></thead><tbody>{% for row in report.statuses %}<tr><th scope="row">{{ row.label }}</th><td>{{ row.count }}</td><td><meter min="0" max="100" value="{{ row.percent|stringformat:'.1f' }}" aria-label="{{ row.label }}占比">{{ row.percent }}%</meter> {{ row.percent }}%</td></tr>{% endfor %}</tbody></table>
+      <h2 class="h5 mt-4">每日新建工单</h2>
+      <div style="max-height: 19rem; overflow: auto"><table class="table align-middle"><thead><tr><th scope="col">创建日期</th><th scope="col">数量</th></tr></thead><tbody>{% for row in report.days %}<tr><th scope="row">{{ row.day|date:'Y-m-d' }}</th><td><meter min="0" max="{{ report.day_max }}" value="{{ row.total }}" aria-label="{{ row.day|date:'Y-m-d' }}新建量">{{ row.total }}</meter> {{ row.total }}</td></tr>{% empty %}<tr><td colspan="2">没有新建记录。</td></tr>{% endfor %}</tbody></table></div>
+    </section>
+  </div>
+  <details class="border-top pt-3 mt-3"><summary>查看统计口径与数据覆盖</summary><ul class="mt-2 small text-body-secondary">
+    <li>观察时刻：{{ report.as_of|date:'Y-m-d H:i:s T' }}。筛选日期按当前时区、包含起止日；最多366天。只统计创建日期落在范围内且你可访问的工单，后续处理轮次统计到观察时刻。</li>
+    <li>平均首响仅使用已记录的首次人工公开响应；未响应不记为零。平均解决耗时按“已解决”轮次计算，重开形成新轮次，直接关闭及重复标记不参与该平均值。</li>
+    <li>解决超时率包含有效解决或直接关闭轮次，排除重复标记；历史超时不因重开清零。等待中的记录即时判断超时，打开报表不会修改SLA或发送提醒。</li>
+    <li>缺少SLA记录的工单有 {{ report.summary.missing_sla }} 张，不补造历史耗时；历史工单若已初始化SLA，采用启用时的计时起点，首响不适用时不参与首响统计。</li>
+    <li>状态分布是当前快照，不是历史某日的积压量；每日新建表仅列有工单的日期。部门和队列均按当前权限范围，不代表全企业绩效。</li>
+  </ul></details>
+  {% endif %}
+</div>
+{% endblock %}

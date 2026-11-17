@@ -2,6 +2,7 @@ import sys
 
 """复制并逐文件核对演练附件，不修改原媒体目录。"""
 
+import argparse
 import hashlib
 import os
 import shutil
@@ -16,7 +17,12 @@ from django.conf import settings
 
 from helpdesk.models import FollowUpAttachment
 
-source = Path("/app/demodesk/media")
+parser = argparse.ArgumentParser(
+    description="复制并校验媒体备份，默认保留原迁移演练用法。"
+)
+parser.add_argument("--source", type=Path, default=Path("/app/demodesk/media"))
+args = parser.parse_args()
+source = args.source
 target = Path(settings.MEDIA_ROOT)
 assert target == Path("/data/media")
 shutil.copytree(source, target, dirs_exist_ok=True)

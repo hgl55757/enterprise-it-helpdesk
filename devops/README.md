@@ -81,3 +81,22 @@ docker compose --env-file .env.compose -f devops/compose.yaml run --rm app pytho
 ## 切换后的实际提醒记录
 
 首次周期扫描找到11号工单超时，但其尚未分派处理人，负责人提醒邮箱配置也为空，因此提醒按设计记录为失败并有限重试。这是已知数据/收件人配置问题，数据库迁移和任务执行正常；没有擅自修改处理人或填写负责人邮箱。后续给工单分派具备有效邮箱的工作人员，或明确配置负责人收件人；若已用尽自动重试，管理员核对后手动重新排队。当前邮件后端仍为控制台。
+
+
+## 隔离恢复演练（已实际执行）
+
+新增 `devops/verify_restore.py`。从主机使用项目Python运行，要求传入同一备份时刻的pg_dump、媒体目录和模型摘要文件：
+
+```powershell
+.\.venv\Scripts\python.exe -X utf8 devops/verify_restore.py --dump "<备份.dump的绝对路径>" --media "<配套媒体目录绝对路径>" --manifest "<配套manifest.json绝对路径>"
+```
+
+Docker不在PATH时用 `--docker "<docker.exe绝对路径>"`。本机安装位置为用户目录 `AppData/Local/Programs/DockerDesktop/resources/bin/docker.exe`。
+
+工具仅创建随机名称的 `helpdesk_restore_*` 临时库与独立媒体卷，用pg_restore真实恢复，禁用该次进程的业务自动任务，再验证模型内容摘要与全部附件引用。最后清理本次创建的临时资源，不修改主库、不挂载主媒体卷作为恢复目标。输入是可信的本人备份，不把任意来源SQL导入本机。
+
+已使用切换时的配套备份完整演练：32类模型摘要及3个媒体文件一致，临时库/卷已清理。此结果证明该份备份可恢复；未来新增数据须重新制作配套备份。自动定期备份、持续恢复演练、生产配置与性能测试尚未完成。
+
+## 服务运营报表
+
+工作人员侧栏“服务运营报表”，地址 `/business/reports/service/`；原有“报表”页面也有入口。默认最近30个自然日，按工单创建时间选样本，日期含起止日。详细口径见 `docs/service_reports.md`。页面只读，无新增数据库迁移。

@@ -68,10 +68,16 @@
         </a>
       </li>
     {% endif %}
-    <li class="nav-item{% if "reports" in request.path %} active{% endif %}">
+    <li class="nav-item{% if "reports" in request.path and "business/reports/" not in request.path %} active{% endif %}">
       <a class="nav-link" href="{% url 'helpdesk:report_index' %}">
         <i class="fas fa-fw fa-chart-area"></i>
         <span>{% translate "Reports" %}</span>
+      </a>
+    </li>
+    <li class="nav-item{% if 'business/reports/service/' in request.path %} active{% endif %}">
+      <a class="nav-link" href="{% url 'helpdesk:itservice:service_report' %}">
+        <i class="fas fa-fw fa-chart-bar"></i>
+        <span>服务运营报表</span>
       </a>
     </li>
     {% if helpdesk_settings.HELPDESK_KB_ENABLED %}

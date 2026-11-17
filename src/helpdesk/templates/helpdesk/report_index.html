@@ -7,6 +7,7 @@
 {% endblock helpdesk_title %}
 
 {% block helpdesk_body %}
+  <p><a href="{% url 'helpdesk:itservice:service_report' %}" class="btn btn-outline-primary">查看服务运营报表与SLA指标</a></p>
   {% if number_tickets == 0 %}
     <p>{% translate "You haven't created any tickets yet, so you cannot run any reports." %}</p>
   {% else %}
