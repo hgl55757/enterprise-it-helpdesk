@@ -1,0 +1,18 @@
+{% load tz %}
+{% get_current_timezone as sla_timezone %}
+{% if sla_summary %}
+<section class="card mb-3" aria-label="SLA服务时限">
+  <div class="card-header"><h2 class="h6 mb-0">SLA 服务时限</h2></div>
+  <div class="card-body">
+    <p class="mb-1"><strong>首次响应：</strong>{{ sla_summary.response_label }}{% if sla_summary.tracker.response_applicable %} · 截止 {{ sla_summary.tracker.response_due_at|date:"Y-m-d H:i:s" }}{% endif %}</p>
+    {% if sla_summary.tracker.first_response_at %}<p class="mb-1">首次响应时间：{{ sla_summary.tracker.first_response_at|date:"Y-m-d H:i:s" }}</p>{% endif %}
+    <p class="text-body-secondary small">时间按 {{ sla_timezone }} 展示。按自然时间计算，挂起不停表；首次工作人员公开文字回复才算响应。规则使用创建时快照，中途改优先级或分派不会重置期限。</p>
+    <div class="table-responsive"><table class="table table-sm mb-0">
+      <thead><tr><th scope="col">解决轮次</th><th scope="col">采用优先级</th><th scope="col">开始时间</th><th scope="col">解决截止</th><th scope="col">完成时间</th><th scope="col">结果</th></tr></thead>
+      <tbody>{% for row in sla_summary.cycles %}<tr><td>{{ row.record.number }}</td><td>{{ row.record.priority }}</td><td>{{ row.record.started_at|date:"Y-m-d H:i:s" }}</td><td>{{ row.record.resolution_due_at|date:"Y-m-d H:i:s" }}</td><td>{{ row.record.completed_at|date:"Y-m-d H:i:s"|default:"—" }}</td><td>{{ row.label }}</td></tr>{% endfor %}</tbody>
+    </table></div><p class="text-body-secondary small mt-2 mb-0">最多显示最近20轮，历史记录保留。此处仅展示计时，提醒任务尚未接入。</p>
+  </div>
+</section>
+{% else %}
+<div class="alert alert-secondary small">本工单创建于SLA启用前，未推测历史首次响应；真实重开后将从新一轮开始跟踪解决时限。</div>
+{% endif %}

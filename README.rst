@@ -151,6 +151,16 @@ To auto format any code use this::
 
     make format
 
+Enterprise SLA timing
+---------------------
+
+The enterprise extension now tracks first public staff response and separate
+resolution cycles. Policies use snapshots; reopening preserves prior cycles
+and breaches. Apply migrations before running the updated application. Staff
+ticket details show timing; ``python manage.py refresh_sla`` persists overdue
+facts without sending notifications. See ``docs/sla.rst`` for rules, legacy
+tickets and tests. Redis/Celery delivery remains the next step.
+
 Testing
 -------
 

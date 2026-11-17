@@ -3,7 +3,7 @@
 {% block helpdesk_breadcrumb %}<li class="breadcrumb-item active">设备与报修</li>{% endblock %}
 {% block helpdesk_body %}
 <div class="d-flex justify-content-between align-items-start flex-wrap gap-3 mb-3">
-  <div><h2>设备与报修</h2><p class="text-body-secondary">显示你可以报修的设备，以及有权访问的历史工单关联设备。设备历史仍按工单权限筛选。</p></div>
+  <div><h2>设备与报修</h2><p class="text-body-secondary">本人可报修范围为本人领用的个人设备和本部门公用设备；这里还显示有权访问的工单关联设备。工作人员可在报修时选择实际请求人代报，代报选项按该请求人的设备范围提供。</p></div>
   {% if user.is_superuser %}<a class="btn btn-outline-primary" href="{% url 'admin:itservice_asset_changelist' %}">维护设备档案</a>{% endif %}
 </div>
 <div class="card"><div class="table-responsive"><table class="table table-hover mb-0">

@@ -346,6 +346,7 @@ def close_ticket(request, ticket_id):
                 ticket,
                 public=True,
                 comment=_("Submitter accepted resolution and closed ticket"),
+                sla_event_kind="system",
                 new_status=Ticket.CLOSED_STATUS,
             )
     if owns_ticket:
@@ -393,6 +394,7 @@ def submitter_reopen(request, ticket_id):
                 new_status=Ticket.REOPENED_STATUS,
                 owner=owner,
                 submitter_reply=True,
+                sla_event_kind="system",
             )
         return HttpResponseRedirect(
             reverse("helpdesk:public_view") + "?ticket=" + str(ticket.pk)

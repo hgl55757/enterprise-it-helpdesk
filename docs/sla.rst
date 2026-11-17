@@ -1,0 +1,82 @@
+SLA timing and resolution cycles
+================================
+
+This enterprise extension uses natural elapsed time. Priorities 1 through 5
+have response/resolution limits of 15 minutes/4 hours, 30 minutes/8 hours,
+2 hours/24 hours, 4 hours/72 hours, and 8 hours/120 hours respectively.
+Administrators can edit the five policies under the enterprise admin app.
+Policies are snapshotted; edits and in-flight priority changes do not rewrite
+existing deadlines. A genuinely reopened resolution cycle uses a new snapshot.
+
+A response is a nonblank, authenticated helpdesk worker's public reply to
+another requester's ticket. Creation descriptions, self-replies, private
+notes, claims, automatic closure/reopening text, historical edits, copied
+records, and imported email do not count. A public resolution reply can both
+record the first response and complete the resolution cycle. Ticket API
+resolution field edits are not public reply events; use the follow-up API
+with public=true to record an authenticated public reply.
+
+Terminal states complete a cycle; entering an active state again starts a new
+one. Resolved-to-closed does not start another cycle. Already-reopened mail
+and ordinary active-state changes do not extend deadlines. First response is
+measured once per ticket and stops waiting at the first terminal state. A
+missing response is retained as missing; reopening never invents one.
+Holds, queue transfers and handler changes do not reset or pause SLA time.
+An event exactly at its deadline passes; an event later than its deadline
+breaches. Late completion records a breach even if scanning has not run.
+
+Migrations and legacy tickets
+----------------------------
+
+Run migrations before starting the updated application::
+
+    python manage.py migrate
+
+Migration itservice.0002_sla_tracking creates three tables and seeds five
+policies. It does not infer past responses or backfill existing tickets.
+An old ticket first genuinely reopened after activation starts a legacy
+resolution cycle with first response marked not applicable.
+
+Staff ticket details show read-only timing and up to 20 recent resolution
+cycles; all history is retained. The panel displays the configured current
+time zone explicitly. SLA history is read-only in the admin and does not
+appear in the employee ticket page or existing public API response fields.
+
+Scanning
+--------
+
+The synchronous command persists breach facts and sends no notifications::
+
+    python manage.py refresh_sla
+
+Repeated execution does not duplicate breach facts. Optional --at ISO_TIME
+is intended for controlled replay and writes permanent breach facts; do not
+use a future date against live data merely to preview the display. Page reads
+show live overdue state without persisting it. Celery, Redis, reminders and
+retry/deduplication delivery are the next implementation step, not delivered
+by this command.
+
+Important implementation details
+--------------------------------
+
+TicketSLA stores first-response facts. SlaCycle stores resolution history.
+Policies and timing snapshots remain independent of the existing due_date
+and escalation rules. A ContextVar scopes a controlled ticket event so that
+intermediate FollowUp/ModelForm saves cannot prematurely end response waiting.
+The explicit event uses the original rendered reply and FollowUp.date;
+finally restores the signal context. Ticket.save and core updates wrap SLA
+writes in the same database transaction.
+
+Bulk queryset updates and raw SQL bypass model signals; use normal business
+entry points. Application read-only fields are not an immutable audit ledger.
+PostgreSQL concurrency and production deployment still require verification.
+
+Validation
+----------
+
+Run all tests or the SLA test groups::
+
+    python -X utf8 quicktest.py tests.test_sla tests.test_sla_ui_transactions -v 2
+
+The initial SLA batch adds 34 tests; the full suite has 732 tests, with 730
+passing and 2 skipped. Tests use a separate temporary database.

@@ -105,6 +105,7 @@ from helpdesk.user import HelpdeskUser
 from helpdesk.views import abstract_views
 from helpdesk.views.permissions import MustBeStaffMixin
 from helpdesk.workflow import WorkflowConflict, validate_status_change
+from itservice.sla_display import sla_summary
 
 from ..lib import format_time_spent
 from ..templated_email import send_templated_mail
@@ -544,6 +545,7 @@ def take_ticket(request, ticket_id):
                 request.user,
                 ticket,
                 owner=request.user.pk,
+                sla_event_kind="system",
                 handoff_reason=request.POST.get(
                     "reason", request.POST.get("handoff_reason", "")
                 ),
@@ -576,6 +578,7 @@ def close_ticket(request, ticket_id):
             ticket,
             public=True,
             comment=_("Accepted resolution and closed ticket"),
+            sla_event_kind="system",
             new_status=Ticket.CLOSED_STATUS,
         )
     return return_to_ticket(request.user, ticket)
@@ -669,6 +672,7 @@ def view_ticket(request, ticket_id):
         {
             "ticket": ticket,
             "followups": get_followups_for_ticket(ticket),
+            "sla_summary": sla_summary(ticket),
             "dependencies": dependencies,
             "resolves": resolves,
             "ticket_attachments": get_attachments_for_ticket(ticket),
@@ -1595,6 +1599,7 @@ class UpdateTicketView(
         context = super().get_context_data(**kwargs)
         ticket = self.get_object()
         context["queues"] = get_ticket_queue_choices(self.request.user, ticket)
+        context["sla_summary"] = sla_summary(ticket)
         context["customfields_form"] = EditTicketCustomFieldForm(
             self.request.POST or None, instance=ticket
         )
@@ -2565,6 +2570,7 @@ def kanban_update_ticket(request, ticket_id):
                 else _("Status updated from kanban")
             ),
             public=False,
+            sla_event_kind="system",
         )
     except ValidationError as error:
         return JsonResponse({"error": "; ".join(error.messages)}, status=400)

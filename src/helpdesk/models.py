@@ -20,7 +20,7 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Permission
 from django.contrib.contenttypes.models import ContentType
 from django.core.exceptions import ObjectDoesNotExist, ValidationError
-from django.db import models
+from django.db import models, router, transaction
 from django.db.models import QuerySet
 from django.urls import reverse_lazy
 from django.utils import timezone
@@ -672,7 +672,10 @@ class Ticket(models.Model):
         if len(self.title) > 200:
             self.title = self.title[:197] + "..."
 
-        super().save(*args, **kwargs)
+        # 工单与同步SLA信号同事务，避免创建记录成功但计时初始化失败。
+        alias = kwargs.get("using") or router.db_for_write(type(self), instance=self)
+        with transaction.atomic(using=alias):
+            super().save(*args, **kwargs)
 
     @property
     def time_spent(self):

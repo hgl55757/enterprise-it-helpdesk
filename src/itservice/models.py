@@ -4,6 +4,7 @@ from typing import ClassVar
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.db.models import Q
 
@@ -198,3 +199,139 @@ class Asset(ValidatedModel):
 
     def __str__(self):
         return f"{self.asset_code} · {self.name}"
+
+
+class SlaPolicy(ValidatedModel):
+    """仅影响未来新工单/新解决轮次，已经保存的时限快照不回写。"""
+
+    priority = models.PositiveSmallIntegerField(
+        "优先级", unique=True, choices=[(i, str(i)) for i in range(1, 6)]
+    )
+    response_minutes = models.PositiveIntegerField(
+        "首次响应时限（分钟）",
+        validators=[MinValueValidator(1), MaxValueValidator(5256000)],
+    )
+    resolution_minutes = models.PositiveIntegerField(
+        "解决时限（分钟）",
+        validators=[MinValueValidator(1), MaxValueValidator(5256000)],
+    )
+    updated_at = models.DateTimeField("更新时间", auto_now=True)
+
+    class Meta:
+        verbose_name = "SLA时限政策"
+        verbose_name_plural = "SLA时限政策"
+        ordering = ("priority",)
+        constraints: ClassVar[list] = [
+            models.CheckConstraint(
+                condition=Q(priority__gte=1, priority__lte=5),
+                name="itservice_sla_policy_priority",
+            ),
+            models.CheckConstraint(
+                condition=Q(response_minutes__gte=1, response_minutes__lte=5256000),
+                name="itservice_sla_response_positive",
+            ),
+            models.CheckConstraint(
+                condition=Q(resolution_minutes__gte=1, resolution_minutes__lte=5256000),
+                name="itservice_sla_resolution_positive",
+            ),
+        ]
+
+    def __str__(self):
+        return f"优先级 {self.priority}：首响{self.response_minutes}分钟 / 解决{self.resolution_minutes}分钟"
+
+
+class TicketSLA(models.Model):
+    """工单首次响应事实及状态观察点；不从历史评论猜测过去响应。"""
+
+    ticket = models.OneToOneField(
+        "helpdesk.Ticket",
+        on_delete=models.CASCADE,
+        related_name="sla",
+        verbose_name="工单",
+    )
+    started_at = models.DateTimeField("SLA开始时间")
+    priority = models.PositiveSmallIntegerField("首次响应采用的优先级")
+    response_minutes = models.PositiveIntegerField(
+        "首次响应时限快照（分钟）", null=True, blank=True
+    )
+    response_applicable = models.BooleanField("首次响应适用", default=True)
+    response_due_at = models.DateTimeField(
+        "首次响应截止", null=True, blank=True, db_index=True
+    )
+    first_response_at = models.DateTimeField("首次人工公开响应", null=True, blank=True)
+    first_response_followup = models.ForeignKey(
+        "helpdesk.FollowUp",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="first_response_slas",
+        verbose_name="首次响应来源",
+    )
+    response_breached_at = models.DateTimeField(
+        "首次响应违约边界", null=True, blank=True
+    )
+    response_wait_ended_at = models.DateTimeField(
+        "首次响应等待结束", null=True, blank=True
+    )
+    observed_status = models.PositiveSmallIntegerField("最近观察的工单状态")
+
+    class Meta:
+        verbose_name = "工单SLA"
+        verbose_name_plural = "工单SLA"
+        ordering = ("ticket_id",)
+
+    def __str__(self):
+        return f"工单 #{self.ticket_id} SLA"
+
+
+class SlaCycle(models.Model):
+    """每次真实重开产生新轮次；已结束轮次不因重开而覆盖。"""
+
+    class CompletionKind(models.TextChoices):
+        RESOLVED = "resolved", "已解决"
+        CLOSED = "closed", "直接关闭"
+        DUPLICATE = "duplicate", "重复工单"
+
+    ticket_sla = models.ForeignKey(
+        TicketSLA,
+        on_delete=models.CASCADE,
+        related_name="cycles",
+        verbose_name="工单SLA",
+    )
+    number = models.PositiveIntegerField("解决轮次")
+    started_at = models.DateTimeField("本轮开始")
+    priority = models.PositiveSmallIntegerField("本轮采用的优先级")
+    resolution_minutes = models.PositiveIntegerField("本轮解决时限快照（分钟）")
+    resolution_due_at = models.DateTimeField("本轮解决截止", db_index=True)
+    completed_at = models.DateTimeField("本轮完成", null=True, blank=True)
+    completion_kind = models.CharField(
+        "完成方式", max_length=16, choices=CompletionKind.choices, blank=True
+    )
+    resolution_breached_at = models.DateTimeField(
+        "本轮解决违约边界", null=True, blank=True
+    )
+
+    class Meta:
+        verbose_name = "SLA解决轮次"
+        verbose_name_plural = "SLA解决轮次"
+        ordering = ("ticket_sla_id", "number")
+        constraints: ClassVar[list] = [
+            models.UniqueConstraint(
+                fields=("ticket_sla", "number"), name="itservice_sla_unique_cycle"
+            ),
+            models.UniqueConstraint(
+                fields=("ticket_sla",),
+                condition=Q(completed_at__isnull=True),
+                name="itservice_sla_one_active_cycle",
+            ),
+            models.CheckConstraint(
+                condition=Q(number__gte=1), name="itservice_sla_cycle_positive"
+            ),
+            models.CheckConstraint(
+                condition=Q(resolution_minutes__gte=1),
+                name="itservice_sla_cycle_minutes_positive",
+            ),
+        ]
+
+    def __str__(self):
+        return f"工单 #{self.ticket_sla.ticket_id} 第{self.number}轮"

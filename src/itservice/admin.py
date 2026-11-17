@@ -2,7 +2,7 @@ from typing import ClassVar
 
 from django.contrib import admin
 
-from .models import Asset, Department, EmployeeProfile
+from .models import Asset, Department, EmployeeProfile, SlaCycle, SlaPolicy, TicketSLA
 
 
 class CompanyAdmin(admin.ModelAdmin):
@@ -81,3 +81,53 @@ class AssetAdmin(CompanyAdmin):
     def get_readonly_fields(self, request, obj=None):
         fields = super().get_readonly_fields(request, obj)
         return (*fields, "asset_code") if obj else fields
+
+
+@admin.register(SlaPolicy)
+class SlaPolicyAdmin(CompanyAdmin):
+    list_display = ("priority", "response_minutes", "resolution_minutes", "updated_at")
+    readonly_fields = ("updated_at",)
+
+
+class SlaHistoryAdmin(CompanyAdmin):
+    """时限历史由业务动作生成，后台只能查看，不做人工增删改。"""
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def get_readonly_fields(self, request, obj=None):
+        return tuple(field.name for field in self.model._meta.fields)
+
+
+@admin.register(TicketSLA)
+class TicketSLAAdmin(SlaHistoryAdmin):
+    list_display = (
+        "ticket",
+        "priority",
+        "response_due_at",
+        "first_response_at",
+        "response_breached_at",
+        "response_applicable",
+    )
+    list_filter = ("response_applicable", "priority")
+    search_fields = ("ticket__title",)
+    list_select_related = ("ticket",)
+
+
+@admin.register(SlaCycle)
+class SlaCycleAdmin(SlaHistoryAdmin):
+    list_display = (
+        "ticket_sla",
+        "number",
+        "priority",
+        "resolution_due_at",
+        "completed_at",
+        "completion_kind",
+        "resolution_breached_at",
+    )
+    list_filter = ("completion_kind", "priority")
+    search_fields = ("ticket_sla__ticket__title",)
+    list_select_related = ("ticket_sla__ticket",)

@@ -20,7 +20,12 @@ from .services import reportable_assets
 def visible_tickets(user):
     allowed = Q(submitter=user)
     if is_helpdesk_staff(user):
-        allowed |= HelpdeskUser(user).accessible_tickets_q()
+        huser = HelpdeskUser(user)
+        # Q()表示没有过滤条件，Django把它与其他Q合并时会忽略它，
+        # 不能把“全部可访问”当作SQL TRUE参加OR，否则退化成仅本人。
+        if huser.has_full_access():
+            return Ticket.objects.all()
+        allowed |= huser.accessible_tickets_q()
     return Ticket.objects.filter(allowed)
 
 

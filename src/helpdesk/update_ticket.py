@@ -30,6 +30,7 @@ from helpdesk.workflow import (
     validate_resolution_details,
     validate_status_change,
 )
+from itservice.sla_events import defer_ticket_sla
 
 User = get_user_model()
 
@@ -175,7 +176,7 @@ def get_and_set_ticket_status(
     old_status = ticket.status
     if new_status != ticket.status:
         ticket.status = new_status
-        ticket.save()
+        # 在核心事务最后统一保存，SLA先以同一事件时间记录响应与终态。
         follow_up.new_status = new_status
         if follow_up.title:
             follow_up.title += f" and {ticket.get_status_display()}"
@@ -269,6 +270,7 @@ def get_email_template_prefix(reassigned, follow_up: FollowUp) -> str:
 
 
 @transaction.atomic
+@defer_ticket_sla
 def update_ticket(
     user,
     ticket,
@@ -289,6 +291,7 @@ def update_ticket(
     handoff_reason="",
     expected_owner=None,
     queue_change_reason="",
+    sla_event_kind="reply",
 ):
     # 先校验，再写记录；核心锁使受控接手与更新处于同一事务。
     actual = Ticket.objects.select_for_update().get(pk=ticket.pk)
@@ -504,6 +507,19 @@ def update_ticket(
         comment=comment_for_notification
         if handoff_reason and not public
         else f.comment,
+    )
+
+    from itservice.sla import record_update
+
+    record_update(
+        ticket,
+        followup=f,
+        actor=user,
+        comment=comment_for_notification,
+        public=FollowUp._meta.get_field("public").to_python(f.public),
+        event_kind=sla_event_kind,
+        at=f.date,
+        old_status=old_status,
     )
 
     messages_sent_to = set()
