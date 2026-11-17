@@ -15,7 +15,7 @@
         <i class="fa-solid fa-bars"></i>
       </button>
     </div>
-    {% if helpdesk_settings.HELPDESK_NAVIGATION_ENABLED and user.is_authenticated or user|is_helpdesk_staff %}
+    {% if user|is_helpdesk_staff %}
       {# 导航栏搜索框。 #}
       <form class="d-none d-md-inline-block"
             id="searchform"
@@ -115,7 +115,7 @@
       </div>
       {# 用户设置下拉菜单。 #}
       <ul class="navbar-nav me-md-0">
-        {% if helpdesk_settings.HELPDESK_NAVIGATION_ENABLED and user.is_authenticated or user|is_helpdesk_staff %}
+        {% if user|is_helpdesk_staff %}
           <li class="dropdown">
             <a class="nav-link dropdown-toggle"
                href="#"

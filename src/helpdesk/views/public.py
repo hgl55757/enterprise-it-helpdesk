@@ -178,6 +178,16 @@ class CreateTicketView(BaseCreateTicketView):
 class Homepage(CreateTicketView):
     template_name = "helpdesk/public_homepage.html"
 
+    def get(self, request, *args, **kwargs):
+        # 登录员工直接进入日常工作页；匿名介绍页、POST提交和工作人员偏好保留。
+        if (
+            request.user.is_authenticated
+            and request.user.is_active
+            and not is_helpdesk_staff(request.user)
+        ):
+            return HttpResponseRedirect(reverse("helpdesk:my-tickets"))
+        return super().get(request, *args, **kwargs)
+
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         context["kb_categories"] = huser_from_request(

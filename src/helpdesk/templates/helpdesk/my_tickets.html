@@ -15,7 +15,14 @@
 {% endblock helpdesk_breadcrumb %}
 
 {% block helpdesk_body %}
-  <h2 class="m-md-3">{% translate "My Tickets" %}</h2>
+  <div class="d-flex justify-content-between align-items-start flex-wrap gap-3 mb-3">
+    <div><h2>{% translate "My Tickets" %}</h2><p class="text-body-secondary mb-0">查看你作为实际请求人的工单，包含工作人员为你代报的记录。</p></div>
+    <div class="d-flex flex-wrap gap-2">
+      <a class="btn btn-primary" href="{% url 'helpdesk:submit' %}">提交工单</a>
+      <a class="btn btn-outline-primary" href="{% url 'helpdesk:itservice:asset_list' %}">设备与报修</a>
+      {% if helpdesk_settings.HELPDESK_KB_ENABLED %}<a class="btn btn-outline-secondary" href="{% url 'helpdesk:kb_index' %}">{% translate "Knowledge Base" %}</a>{% endif %}
+    </div>
+  </div>
 
   <div class="card border-0">
     <div class="card-body">

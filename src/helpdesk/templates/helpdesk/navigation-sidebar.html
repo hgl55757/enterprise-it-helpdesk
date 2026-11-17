@@ -2,7 +2,7 @@
 
 {# 侧边栏。 #}
 <ul class="sidebar navbar-nav text-body-secondary">
-  {% if helpdesk_settings.HELPDESK_NAVIGATION_ENABLED and user.is_authenticated or user|is_helpdesk_staff %}
+  {% if user|is_helpdesk_staff %}
     <li class="nav-item{% if 'dashboard' in request.path %} active{% endif %}">
       <a class="nav-link" href="{% url 'helpdesk:dashboard' %}">
         <i class="fas fa-fw fa-tachometer-alt"></i>
@@ -84,12 +84,14 @@
     {% endif %}
   {% else %}
     {# 公开端菜单。 #}
+    {% if not user.is_authenticated %}
     <li class="nav-item{% if request.path == "/" %} active{% endif %}">
       <a class="nav-link" href="{% url 'helpdesk:home' %}">
         <i class="fas fa-fw fa-home"></i>
         <span>{% translate "Home" %}</span>
       </a>
     </li>
+    {% endif %}
     <li class="nav-item{% if "submit" in request.path %} active{% endif %}">
       <a class="nav-link" href="{% url 'helpdesk:submit' %}">
         <i class="fa-solid fa-fw fa-plus"></i>
