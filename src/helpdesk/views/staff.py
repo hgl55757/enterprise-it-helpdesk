@@ -2520,11 +2520,11 @@ def kanban_board(request):
         "assigned_to__username",
     )
 
-    queue_ids = list(huser.get_queues().values_list("pk", flat=True))
-    tickets = base_qs.filter(queue_id__in=queue_ids)
+    # 可公开提交不是查看已有工单的授权；保留本人被分派的单张访问资格。
+    tickets = base_qs.filter(huser.accessible_tickets_q())
 
     now = timezone.now()
-    default_due_weeks = helpdesk_settings.HELPDESK_KANBAN_DEFAULT_DUE_WEEKS or 2
+    default_due_weeks = helpdesk_settings.HELPDESK_KANBAN_DEFAULT_DUE_WEEKS
     exclude_overdue = request.GET.get("exclude_overdue") == "1"
     raw_weeks = request.GET.get("due_weeks", "").strip()
     try:
@@ -2551,7 +2551,8 @@ def kanban_board(request):
     closed_weeks = (
         helpdesk_settings.HELPDESK_KANBAN_DEFAULT_RENDER_CLOSED_TICKETS_WEEKS or None
     )
-    if closed_weeks:
+    include_archived = request.GET.get("include_archived") == "1"
+    if closed_weeks and not include_archived:
         closed_cutoff = now - timedelta(weeks=closed_weeks)
         closed_statuses = [Ticket.CLOSED_STATUS, Ticket.DUPLICATE_STATUS]
         tickets = tickets.exclude(
@@ -2580,6 +2581,8 @@ def kanban_board(request):
             "columns": columns,
             "due_weeks": due_weeks,
             "default_due_weeks": default_due_weeks,
+            "include_archived": include_archived,
+            "closed_weeks": closed_weeks,
             "exclude_overdue": exclude_overdue,
             "now": now,
         },
@@ -2587,20 +2590,25 @@ def kanban_board(request):
 
 
 @helpdesk_staff_member_required
+@csrf_protect
+@transaction.atomic
 def kanban_update_ticket(request, ticket_id):
     if request.method != "POST":
         return JsonResponse({"error": "POST required"}, status=405)
-    ticket = get_object_or_404(Ticket, id=ticket_id)
+    ticket = get_object_or_404(Ticket.objects.select_for_update(), id=ticket_id)
     huser = HelpdeskUser(request.user)
-    # 使用 can_access_queue() 而不是 get_queues()：后者还返回
-    # 允许公开提交的队列，可能使用户修改自己无权查看的工单状态。
-    # 此处必须检查实际访问权限。
-    if not huser.can_access_queue(ticket.queue):
-        return JsonResponse({"error": "Permission denied"}, status=403)
+    if not huser.can_access_ticket(ticket):
+        return JsonResponse({"error": "无权修改此工单。"}, status=403)
     try:
         data = json.loads(request.body)
+        if not isinstance(data, dict):
+            raise TypeError
         new_status = int(data["status"])
-    except (KeyError, ValueError, json.JSONDecodeError):
+        if "expected_status" in data and int(data["expected_status"]) != ticket.status:
+            return JsonResponse(
+                {"error": "工单状态已被其他人修改，请刷新看板后重试。"}, status=409
+            )
+    except (KeyError, TypeError, ValueError, json.JSONDecodeError):
         return JsonResponse({"error": "Invalid data"}, status=400)
     valid_statuses = [s for s, _ in Ticket.STATUS_CHOICES]
     if new_status not in valid_statuses:
@@ -2615,7 +2623,7 @@ def kanban_update_ticket(request, ticket_id):
             comment=(
                 data.get("resolution", data.get("comment", ""))
                 if new_status == Ticket.RESOLVED_STATUS
-                else _("Status updated from kanban")
+                else data.get("comment") or _("Status updated from kanban")
             ),
             public=False,
             sla_event_kind="system",

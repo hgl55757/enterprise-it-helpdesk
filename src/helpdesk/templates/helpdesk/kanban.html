@@ -31,7 +31,9 @@
           <i class="fa fa-sliders me-2"></i>{% translate "Filters" %}
         </button>
       </div>
-      <p class="text-body-secondary mb-0">{% translate "Drag cards between columns to update their status." %}</p>
+      <p class="text-body-secondary mb-2">按状态查看有权处理的工单；拖动后需确认，保存成功才改变状态。</p>
+      <p class="small text-body-secondary">工单自动进入看板，无需手动添加。当前{% if due_weeks %}仅显示截止日期范围内的工单{% else %}不限制截止日期（含未设置日期）{% endif %}；{% if include_archived %}包含较早关闭或重复的工单{% elif closed_weeks %}隐藏超过{{ closed_weeks }}周未更新的关闭/重复工单{% else %}不隐藏旧关闭记录{% endif %}。</p>
+      <a class="btn btn-outline-primary btn-sm mb-2" href="{% url 'helpdesk:kanban' %}?due_weeks=0&amp;include_archived=1">显示全部有权工单</a>
       <div class="collapse mt-3" id="collapseFilters">
         <div class="card card-body">
           <div class="alert
@@ -58,7 +60,7 @@
                   <input id="due-weeks-input"
                          type="number"
                          name="due_weeks"
-                         min="1"
+                         min="0"
                          max="52"
                          value="{{ due_weeks|default:'' }}"
                          class="form-control"
@@ -66,7 +68,7 @@
                   <span class="input-group-text">{% translate "weeks" %}</span>
                 </div>
                 <div class="form-text mb-3">
-                  {% translate "Only shows tickets with a due date set between now and the chosen number of weeks from today." %}
+                  输入0显示全部截止日期（包括未设置日期）；输入正数只看指定周数范围。
                 </div>
                 <div class="form-check mb-3">
                   <input class="form-check-input"
@@ -78,6 +80,7 @@
                            checked{% endif %} />
                   <label class="form-check-label" for="exclude-overdue">{% translate "Exclude overdue" %}</label>
                 </div>
+                <div class="form-check mb-3"><input class="form-check-input" type="checkbox" id="include-archived" name="include_archived" value="1" {% if include_archived %}checked{% endif %} /><label class="form-check-label" for="include-archived">包含较早关闭/重复工单</label></div>
                 <div class="d-flex">
                   {% if due_weeks and due_weeks != default_due_weeks %}
                     <a href="{% url 'helpdesk:kanban' %}"
@@ -141,99 +144,75 @@
   <div class="kanban-toast" id="kanban-toast" style="display:none;">
     <div class="alert mb-0" id="kanban-toast-msg" role="alert"></div>
   </div>
+<div class="modal fade" id="kanban-status-modal" tabindex="-1" aria-labelledby="kanban-status-title" aria-hidden="true">
+ <div class="modal-dialog"><form class="modal-content" id="kanban-status-form" novalidate>
+  {% csrf_token %}
+  <div class="modal-header"><h2 class="modal-title fs-5" id="kanban-status-title">确认变更工单状态</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="取消"></button></div>
+  <div class="modal-body"><p id="kanban-transition"></p><div class="alert alert-danger" id="kanban-status-error" role="alert" hidden></div>
+   <label class="form-label" for="kanban-explanation">处理说明 <span id="kanban-required" class="text-danger" hidden>（必填）</span></label>
+   <textarea class="form-control" id="kanban-explanation" rows="4"></textarea><p class="form-text">说明作为内部记录保存；需要向提交人公开，请进入工单详情回复。工作人员操作仍受权限、依赖和状态冲突校验。</p>
+   <a id="kanban-ticket-link" href="#">进入工单详情</a>
+  </div>
+  <div class="modal-footer"><button class="btn btn-outline-secondary" type="button" data-bs-dismiss="modal">取消</button><button class="btn btn-primary" id="kanban-confirm" type="submit">确认变更</button></div>
+ </form></div>
+</div>
 {% endblock helpdesk_body %}
 
 {% block helpdesk_js %}
-  <script>
-    (function() {
-      const csrfToken = document.cookie.match(/csrftoken=([^;]+)/)?.[1] || '';
-      let draggedCard = null;
-
-      document.querySelectorAll('.kanban-card').forEach(card => {
-        card.addEventListener('dragstart', e => {
-          draggedCard = card;
-          card.classList.add('dragging');
-          e.dataTransfer.effectAllowed = 'move';
-          e.dataTransfer.setData('text/plain', card.dataset.ticketId);
-        });
-        card.addEventListener('dragend', () => {
-          card.classList.remove('dragging');
-          draggedCard = null;
-        });
-      });
-
-      document.querySelectorAll('.kanban-drop-zone').forEach(zone => {
-        zone.addEventListener('dragover', e => {
-          e.preventDefault();
-          e.dataTransfer.dropEffect = 'move';
-          zone.classList.add('drag-over');
-        });
-        zone.addEventListener('dragleave', e => {
-          if (!zone.contains(e.relatedTarget)) zone.classList.remove('drag-over');
-        });
-        zone.addEventListener('drop', e => {
-          e.preventDefault();
-          zone.classList.remove('drag-over');
-          if (!draggedCard) return;
-
-          const oldStatus = parseInt(draggedCard.dataset.currentStatus);
-          const newStatus = parseInt(zone.dataset.status);
-          const ticketId = draggedCard.dataset.ticketId;
-
-          if (newStatus === oldStatus) return;
-
-          const card = draggedCard;
-          let resolution = '';
-          if (newStatus === 3) {
-            resolution = window.prompt('请填写本次处理说明（保存为内部记录；需要向提交人公开请进入工单详情）：');
-            if (!resolution || !resolution.trim()) return;
-          }
-
-          fetch(`{% url 'helpdesk:kanban_update' 0 %}`.replace('/0/', `/${ticketId}/`), {
-              method: 'POST',
-              headers: {
-                'Content-Type': 'application/json',
-                'X-CSRFToken': csrfToken,
-              },
-              body: JSON.stringify({
-                status: newStatus, resolution: resolution
-              }),
-            })
-            .then(r => r.json())
-            .then(data => {
-              if (data.status === 'ok') {
-                zone.appendChild(card);
-                card.dataset.currentStatus = newStatus;
-                updateColumnCounts();
-                showToast('{% translate "Status updated." %}', 'success');
-              } else {
-                showToast(data.error || '{% translate "Update failed." %}', 'danger');
-              }
-            })
-            .catch(() => showToast('{% translate "Network error." %}', 'danger'));
-        });
-      });
-
-      function updateColumnCounts() {
-        document.querySelectorAll('.kanban-column').forEach(col => {
-          const count = col.querySelectorAll('.kanban-card').length;
-          col.querySelector('.kanban-badge').textContent = count;
-        });
-      }
-
-      let toastTimer;
-
-      function showToast(msg, type) {
-        const toast = document.getElementById('kanban-toast');
-        const msgEl = document.getElementById('kanban-toast-msg');
-        msgEl.className = `alert alert-${type} mb-0`;
-        msgEl.textContent = msg;
-        toast.style.display = 'block';
-        clearTimeout(toastTimer);
-        toastTimer = setTimeout(() => {
-          toast.style.display = 'none';
-        }, 2500);
-      }
-    })();
-  </script>
+<script>
+(function () {
+ const modalElement = document.getElementById('kanban-status-modal');
+ const modal = new bootstrap.Modal(modalElement);
+ const form = document.getElementById('kanban-status-form');
+ const error = document.getElementById('kanban-status-error');
+ const explanation = document.getElementById('kanban-explanation');
+ const confirm = document.getElementById('kanban-confirm');
+ let dragged = null, pending = null, saving = false;
+ document.querySelectorAll('.kanban-card').forEach(card => {
+  card.addEventListener('dragstart', event => {
+   if (saving || pending) { event.preventDefault(); return; }
+   dragged = card; card.classList.add('dragging');
+   event.dataTransfer.setData('text/plain', card.dataset.ticketId);
+  });
+  card.addEventListener('dragend', () => { card.classList.remove('dragging'); dragged = null; });
+ });
+ document.querySelectorAll('.kanban-drop-zone').forEach(zone => {
+  zone.addEventListener('dragover', event => { event.preventDefault(); zone.classList.add('drag-over'); });
+  zone.addEventListener('dragleave', event => { if (!zone.contains(event.relatedTarget)) zone.classList.remove('drag-over'); });
+  zone.addEventListener('drop', event => {
+   event.preventDefault(); zone.classList.remove('drag-over');
+   if (!dragged || pending || saving) return;
+   const oldStatus = Number(dragged.dataset.currentStatus), newStatus = Number(zone.dataset.status);
+   if (oldStatus === newStatus) return;
+   pending = {card: dragged, zone, oldStatus, newStatus};
+   const source = dragged.closest('.kanban-column').querySelector('h5').textContent;
+   const target = zone.closest('.kanban-column').querySelector('h5').textContent;
+   document.getElementById('kanban-transition').textContent = `工单 #${dragged.dataset.ticketId}：${source} → ${target}`;
+   document.getElementById('kanban-ticket-link').href = dragged.querySelector('a').href;
+   explanation.value = ''; explanation.required = newStatus === 3;
+   document.getElementById('kanban-required').hidden = !explanation.required;
+   error.hidden = true; modal.show();
+  });
+ });
+ modalElement.addEventListener('hide.bs.modal', event => { if (saving) event.preventDefault(); });
+ modalElement.addEventListener('hidden.bs.modal', () => { pending = null; });
+ form.addEventListener('submit', async event => {
+  event.preventDefault(); if (!pending || saving) return;
+  if (pending.newStatus === 3 && !explanation.value.trim()) { error.textContent = '标记已解决时，请填写本次处理说明。'; error.hidden = false; explanation.focus(); return; }
+  saving = true; confirm.disabled = true; error.hidden = true;
+  try {
+   const response = await fetch(`{% url 'helpdesk:kanban_update' 0 %}`.replace('/0/', `/${pending.card.dataset.ticketId}/`), {
+    method: 'POST', headers: {'Content-Type': 'application/json', 'X-CSRFToken': form.elements.csrfmiddlewaretoken.value},
+    body: JSON.stringify({status: pending.newStatus, expected_status: pending.oldStatus, resolution: explanation.value, comment: explanation.value})
+   });
+   const result = await response.json();
+   if (!response.ok || result.status !== 'ok') { error.textContent = result.error || '更新失败，请刷新重试。'; error.hidden = false; return; }
+   pending.zone.appendChild(pending.card); pending.card.dataset.currentStatus = result.new_status;
+   document.querySelectorAll('.kanban-column').forEach(column => { column.querySelector('.kanban-badge').textContent = column.querySelectorAll('.kanban-card').length; });
+   saving = false; modal.hide();
+  } catch (failure) { error.textContent = '无法确认保存结果，请刷新核对工单状态后重试。'; error.hidden = false; }
+  finally { saving = false; confirm.disabled = false; }
+ });
+})();
+</script>
 {% endblock helpdesk_js %}
