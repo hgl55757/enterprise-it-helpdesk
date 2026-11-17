@@ -4,7 +4,7 @@ x-runtime: &runtime
   build:
     context: ..
     dockerfile: devops/Dockerfile.production
-  env_file: ../.env.production
+  env_file: ${ITSERVICE_ENV_FILE:-../.env.production}
   environment:
     DJANGO_SETTINGS_MODULE: demodesk.config.production_settings
     POSTGRES_HOST: postgres
@@ -21,7 +21,7 @@ x-runtime: &runtime
 services:
   postgres:
     image: postgres:17-alpine
-    env_file: ../.env.production
+    env_file: ${ITSERVICE_ENV_FILE:-../.env.production}
     volumes: [postgres_data:/var/lib/postgresql/data]
     restart: unless-stopped
     healthcheck:

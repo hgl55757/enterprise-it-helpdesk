@@ -1,239 +1,73 @@
-django-helpdesk - A Django powered ticket tracker for small businesses.
-=======================================================================
+企业 IT 服务台与运维工单系统
+============================================================
 
-.. image:: https://github.com/django-helpdesk/django-helpdesk/actions/workflows/test.yml/badge.svg?branch=main
-  :target: https://github.com/django-helpdesk/django-helpdesk/actions/workflows/test.yml
-  :alt: Tests
+基于 django-helpdesk 二次开发，模拟企业内部 IT 支持：员工设备报修、工作人员代报、处理与交接、服务时限、提醒、运营统计和受控附件下载。
+保留原项目的模板架构、知识库、邮件和 API 能力；不是全部从零实现，也没有真实企业落地或公网用户规模。
 
-.. image:: https://coveralls.io/repos/github/django-helpdesk/django-helpdesk/badge.svg?branch=main
-  :target: https://coveralls.io/github/django-helpdesk/django-helpdesk?branch=main
+文档入口
+------------------------------------------------------------
+
+* `交付材料总览 <docs/portfolio/README.md>`_：启动、架构/ER、权限、贡献、演示和简历准备。
+* `独立演示启动 <docs/portfolio/demo-setup.md>`_：全新合成数据，不使用真实数据库备份。
+* `上游与改造对照 <docs/portfolio/contributions.md>`_、`3至5分钟演示 <docs/portfolio/demo-script.md>`_。
+* `报表口径 <docs/service_reports.md>`_、`生产配置 <docs/production.md>`_、`性能证据 <docs/performance/README.md>`_。
+* `开发配置与迁移恢复 <devops/README.md>`_、`上游通用文档 <docs/index.rst>`_。
+
+主要功能与边界
+------------------------------------------------------------
+
+* 提交人账号、创建者、处理人与通知邮箱分离，避免相同邮箱取得别人工单。
+* 部门/员工资料/设备与受控代报：本人个人设备加本部门公用设备，代报以实际请求人范围校验。
+* 原因重开、直接接手冲突校验、转队列/挂起、解决说明与历史字段保护。
+* 首响及逐轮解决 SLA、政策快照、持久提醒去重/条件领取/有限重试，Redis/Celery 周期执行。
+* 服务运营报表显示有效样本和超时分母，附件下载检查工单访问权与处理记录公开性。
+* PostgreSQL 迁移及配套恢复、Gunicorn/WhiteNoise 独立生产模板、真实 HTTP 初始基准。
+
+角色为超级管理员、工作人员、普通员工。部门记录需求来源，队列划分处理职责；当前工作人员按全公司支持配置运行，未启用按队列授权。普通员工不因同部门看到别人的工单。
+
+技术栈
+------------------------------------------------------------
+
+Python / Django / Django REST framework / Django 模板与 Bootstrap、JavaScript /
+PostgreSQL / Redis / Celery / Docker Compose / Gunicorn / WhiteNoise。
+
+镜像固定 Django 5.2.18，前端按 yarn.lock 构建；本机验证不要求安装 Node。默认日常 8001 为开发环境，生产模板验证不等于已发布公网。
+
+新环境快速演示
+------------------------------------------------------------
+
+需要 Python 3.11+ 和可运行 Linux 容器的 Docker/Compose。在仓库根目录执行：
+
+.. code-block:: powershell
+
+   python devops/create_demo_env.py
+   docker compose --env-file .env.demo -f devops/compose.production.yaml build app
+   docker compose --env-file .env.demo -f devops/compose.production.yaml run --rm app python manage.py migrate --noinput
+   docker compose --env-file .env.demo -f devops/compose.production.yaml run --rm app python manage.py seed_enterprise_demo
+   docker compose --env-file .env.demo -f devops/compose.production.yaml up -d --wait app worker
+
+访问 http://localhost:8003/ 。账号为 demo-admin、demo-agent、demo-employee、demo-colleague；随机演示密码在本机忽略文件 .env.demo 的 ITSERVICE_DEMO_PASSWORD 中，不打印、不提交。
+现有 .env.demo 不覆盖，已有演示库不重复初始化；再次启动仅执行最后一条 up 命令。只在独立新空库造数，拒绝主库或已有账号/工单，完整说明见演示文档。
+
+本机已有真实项目仍使用 .env.compose 和 8001。不要以演示数据或旧 SQLite 覆盖现有 PostgreSQL。数据库、备份、媒体、密码哈希、工单访问密钥及私有配置不上传到 Git。
+
+验证证据
+------------------------------------------------------------
+
+既有全量回归共 809 项：PostgreSQL 807 通过、2 跳过；SQLite 803 通过、6 跳过。
+独立演示另完成真实空库和 HTTP 集成验证，检查登录、报表/附件权限、拒绝重复初始化及主库保护。
+
+性能初始基准为 5000 张合成工单、10000 条处理记录、4 并发，每接口 40 次正式采样，四接口均无错误；报表 P95 约 34ms。
+仅为本机 Docker 内网的特定条件，不是优化提升百分比或线上容量。原始结果和硬件条件在性能文档中。
+
+公网 TLS、真实 SMTP 和定期备份运行计划尚未接入。当前邮件默认控制台，不代表收件箱送达。
+最新远程 CI 请查看 `本仓库 Actions <https://github.com/hgl55757/enterprise-it-helpdesk/actions>`_，本地通过不等于新提交已在远程通过。
+
+来源与许可证
+------------------------------------------------------------
+
+上游：`django-helpdesk <https://github.com/django-helpdesk/django-helpdesk>`_。
+本项目保留原源码版权及 BSD-3-Clause 许可证，详见 `LICENSE <LICENSE>`_；上游作者不因此为本二次开发背书。
 
 Copyright 2009-2026 Ross Poulton and django-helpdesk contributors. All Rights Reserved.
 See LICENSE for details.
-
-django-helpdesk was formerly known as Jutda Helpdesk, named after the
-company which originally created it. As of January 2011 the name has been
-changed to reflect what it really is: a Django-powered ticket tracker with
-contributors reaching far beyond Jutda.
-
-Complete documentation is available in the docs/ directory,
-or online at http://django-helpdesk.readthedocs.org/.
-
-
-Demo Quickstart
----------------
-
-`django-helpdesk` includes a basic demo Django project so that you may easily
-get started with testing or developing `django-helpdesk`. The demo project
-resides in the `demodesk/` top-level folder.
-
-You will need to install the `uv` package manager to simplify setting up the demo:
-    https://docs.astral.sh/uv/getting-started/installation/
-
-If you have not already created a virtual environment then run this command:
-    uv venv
-
-**Running The Demo Project** To start up a demo project server, run this command:
-
-    make rundemo
-
-then pointing your web browser at http://localhost:8080 (log in as user
-`admin` with password `Pa33w0rd`, defined in the `demo.json` fixture file).
-
-**Docker Compose** or with docker compose::
-
-    cd dockerized
-    ./setup.sh
-    docker compose up
-
-See `dockerized documentation <./docs/dockerized.rst>`_ for instructions on creating your first superuser.
-Login at https://localhost
-
-**Raw Docker** or with docker::
-
-    docker run -d --name helpdesk-db -e POSTGRES_PASSWORD=changeme -p 5432:5432 postgres:17
-    docker build --file dockerized/Dockerfile -t demodesk ..
-    docker run -d --name demodesk --network host \
-        -e DJANGO_HELPDESK_SECRET_KEY=changeme \
-        -e POSTGRES_HOST=localhost \
-        -e POSTGRES_PASSWORD=changeme \
-        demodesk
-    docker exec -it demodesk python3 /opt/django-helpdesk/dockerized/manage.py createsuperuser
-
-Login at http://localhost:8080 then create a queue in the admin panel
-
-
-For more information and options, please read the `demo/README.rst` file.
-
-**NOTE REGARDING SQLITE AND SEARCHING:**
-The demo project uses `sqlite` as its database. Sqlite does not allow
-case-insensitive searches and so the search function may not work as
-effectively as it would on other database such as PostgreSQL or MySQL
-that does support case-insensitive searches.
-For more information, see this note_ in the Django documentation.
-
-When you try to do a keyword search using `sqlite`, a message will be displayed
-to alert you to this shortcoming. There is no way around it, sorry.
-
-Installation
-------------
-
-* |dockerized_icon| For **dockerized** installation, refer to `dockerized documentation <./docs/dockerized.rst>`_.
-
-* |django_icon| To **integrate** with an existing Django application, follow the guidelines in `installation documentation <./docs/install.rst>`_ and `configuration documentation <./docs/configuration.rst>`_.
-
-.. |dockerized_icon| image:: src/helpdesk/static/helpdesk/img/icon512.png
-   :height: 24px
-   :width: 24px
-   :align: middle
-
-.. |django_icon| image:: src/helpdesk/static/helpdesk/img/django-logo-positive.png
-   :height: 24px
-   :width: 60px
-   :align: middle
-
-Developer Environment
----------------------
-
-Front-end Dependencies
-~~~~~~~~~~~~~~~~~~~~~~
-Before you get started, make sure you have the following installed:
-
-- ``node`` – `Command-line JSON processor <https://docs.npmjs.com/downloading-and-installing-node-js-and-npm>`_
-- ``yarn`` – `JavaScript package manager <https://classic.yarnpkg.com/en/>`_
-- ``npm`` – `Node.js package manager <https://www.npmjs.com/package/npm>`_
-
-
-Build Dependencies
-~~~~~~~~~~~~~~~~~~
-
-The project uses the modern `uv` package manager: https://docs.astral.sh/uv/
-There are a number of options that make life a lot easier in the Makefile.
-To see option for the Makefile run: `make`
-
-Follow these steps to set up your development environment to contribute to helpdesk:
- - check out the helpdesk app to your local file system::
-
-    git clone https://github.com/django-helpdesk/django-helpdesk.git
-
- - Install the `uv` package manager::
-    https://docs.astral.sh/uv/getting-started/installation/
-
- - install a virtual environment ::
-
-    uv venv
-
- - install the requirements for development::
-
-    make develop
-
- - you can install optional dependencies using the --group option. The `make develop` script installs test dependencies.
-
-    # This installs pinax teams dependencies for production
-    uv sync --all-extras --group teams
-    # This installs pinax teams dependencies as well as test
-    uv sync --all-extras --dev --group test --group teams
-
-
-If you prefer working within an activated virtual environment instead of using the `uv` tool
-then you can use the normal command after the above step for creating the virtualenv to activate it::
-
-    source .venv/bin/activate
-
- - or depending on your shell it might be:
-    . .venv/bin/activate
-
-The project enforces a standardized formatting in the CI/CD pipeline. To ensure you have the correct formatting run::
-
-    make checkformat
-
-To auto format any code use this::
-
-    make format
-
-Enterprise SLA timing
----------------------
-
-The enterprise extension now tracks first public staff response and separate
-resolution cycles. Policies use snapshots; reopening preserves prior cycles
-and breaches. Apply migrations before running the updated application. Staff
-ticket details show timing; ``python manage.py refresh_sla`` persists overdue
-facts without sending notifications. See ``docs/sla.rst`` for rules, legacy
-tickets and tests. Redis/Celery delivery remains the next step.
-
-Testing
--------
-
-From the command line you can run all the tests using: `make test`
-
-To run specific tests then run quicktest.py with arguments in an activated virtualenv or use this:
-    uv run quicktest.py <arg>
-
-See `quicktest.py` for usage details.
-
-If you need to create tests for new features, add your tests in a test file to the `tests` module::
-
- - from an activated virtualenv use::
-    python quicktest.py helpdesk.tests.test_my_new_features -v 2
-
- - whether a virtualenv is activated or not you can use this command::
-    uv run quicktest.py helpdesk.tests.test_my_new_features -v 2
-
-Upgrading from previous versions
---------------------------------
-
-If you are upgrading from a previous version of `django-helpdesk` that used
-migrations, get an up to date version of the code base (eg by using
-`git pull` or `pip install --upgrade django-helpdesk`) then migrate the database::
-
-    python manage.py migrate helpdesk --db-dry-run # DB untouched
-    python manage.py migrate helpdesk
-
-Lastly, restart your web server software (eg Apache) or FastCGI instance, to
-ensure the latest changes are in use.
-
-You can continue to the 'Initial Configuration' area, if needed.
-
-Contributing
-------------
-
-We're happy to include any type of contribution! This can be:
-
-* back-end python/django code development
-* front-end web development (HTML/Javascript, especially jQuery)
-* language translations
-* writing improved documentation and demos
-
-For more information on contributing, please see the `CONTRIBUTING.rst` file.
-
-
-Licensing
----------
-
-django-helpdesk is licensed under terms of the BSD 3-clause license.
-See the `LICENSE` file for full licensing terms.
-
-Note that django-helpdesk is distributed with 3rd party products which
-have their own licenses. See LICENSE.3RDPARTY for license terms for
-included packages.
-
-.. _note: https://docs.djangoproject.com/en/dev/ref/databases/#substring-matching-and-case-sensitivity
-
-
-
-Enterprise development runtime
-------------------------------
-
-Docker/PostgreSQL/Redis/Celery setup and migration rehearsal instructions are
-in ``devops/README.md``. This optional development runtime uses a separate
-configuration; default SQLite startup remains available.
-
-
-Enterprise deployment and validation
-------------------------------------
-
-The isolated Gunicorn/WhiteNoise runtime, protected attachment policy and
-startup procedure are documented in ``docs/production.md``. Reproducible
-HTTP baseline conditions and results are in ``docs/performance/README.md``.
-The daily local development entry remains port 8001; the production proof
-uses independent synthetic data and does not claim a public deployment.

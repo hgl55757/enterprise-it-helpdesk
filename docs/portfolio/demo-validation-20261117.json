@@ -1,0 +1,12 @@
+{
+  "demo_accounts": 4,
+  "demo_tickets": 6,
+  "real_http_login": true,
+  "staff_report": true,
+  "employee_report_denied": true,
+  "public_attachment_allowed": true,
+  "private_attachment_denied": true,
+  "repeat_seed_refused_without_changes": true,
+  "env_overwrite_refused": true,
+  "main_database_guard": true
+}

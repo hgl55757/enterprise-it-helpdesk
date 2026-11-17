@@ -77,3 +77,6 @@ dockerized/docker.env
 .pdm-build/
 
 devops/migration-data/
+
+# 个人简历与面试准备材料留在本地
+/docs/portfolio/resume-notes.md
