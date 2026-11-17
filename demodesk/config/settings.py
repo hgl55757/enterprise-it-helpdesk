@@ -253,3 +253,10 @@ try:
     from .local_settings import *
 except ImportError:
     pass
+
+# SLA升级通知名单由部署者显式配置，不自动把提交人或普通抄送人当作运维负责人。
+ITSERVICE_SLA_MANAGER_EMAILS = tuple(
+    address.strip()
+    for address in os.environ.get("ITSERVICE_SLA_MANAGER_EMAILS", "").split(",")
+    if address.strip()
+)

@@ -52,9 +52,9 @@ The synchronous command persists breach facts and sends no notifications::
 Repeated execution does not duplicate breach facts. Optional --at ISO_TIME
 is intended for controlled replay and writes permanent breach facts; do not
 use a future date against live data merely to preview the display. Page reads
-show live overdue state without persisting it. Celery, Redis, reminders and
-retry/deduplication delivery are the next implementation step, not delivered
-by this command.
+show live overdue state without persisting it. Celery/Redis scheduling remains the next implementation step. The separate
+reminder outbox and retry foundation described below are now available;
+refresh_sla itself still sends nothing.
 
 Important implementation details
 --------------------------------
@@ -80,3 +80,38 @@ Run all tests or the SLA test groups::
 
 The initial SLA batch adds 34 tests; the full suite has 732 tests, with 730
 passing and 2 skipped. Tests use a separate temporary database.
+
+
+Reminder outbox (synchronous foundation)
+---------------------------------------
+
+SlaReminder is unique once per ticket response and once per resolution cycle.
+A conditional claim prevents two dispatchers from taking the same pending
+record. Before sending, the current response/cycle is checked again. Completed
+work is skipped. Failures store the next retry time and stop after five
+automatic attempts (60/120/240/480-second backoff). Manual requeue preserves
+the cumulative attempt count. Result writes match the claim's attempt number.
+
+The following command generates records but sends nothing unless --send is
+explicitly provided::
+
+    python manage.py process_sla_reminders
+    python manage.py process_sla_reminders --send
+
+Current demo mail uses the console backend. Accepted does not mean delivered
+to a real inbox. Missing recipients and backend failures are visible failures.
+Recipients are the current valid staff handler plus the explicit tuple setting
+ITSERVICE_SLA_MANAGER_EMAILS; requester addresses and ordinary queue CC are
+not escalation recipients. The demo reads this setting from a comma-separated
+environment variable. Messages contain ticket metadata, not internal comments
+or secret keys.
+
+Sending happens outside database transactions. A crash after SMTP accepts a
+message can leave an uncertain sending record; the superuser must verify the
+outcome before marking it failed and requeueing. Such records are not blindly
+redelivered. Database uniqueness does not promise exactly-once SMTP delivery.
+
+Migration itservice.0003_sla_reminders adds the outbox without generating live
+messages. Twelve new regressions bring the suite to 771 tests (769 pass,
+2 skip). Celery/Redis scheduling is not integrated yet; repeat execution is
+currently manual. Docker Desktop environment preparation is the next step.

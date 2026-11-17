@@ -2,7 +2,15 @@ from typing import ClassVar
 
 from django.contrib import admin
 
-from .models import Asset, Department, EmployeeProfile, SlaCycle, SlaPolicy, TicketSLA
+from .models import (
+    Asset,
+    Department,
+    EmployeeProfile,
+    SlaCycle,
+    SlaPolicy,
+    SlaReminder,
+    TicketSLA,
+)
 
 
 class CompanyAdmin(admin.ModelAdmin):
@@ -131,3 +139,43 @@ class SlaCycleAdmin(SlaHistoryAdmin):
     list_filter = ("completion_kind", "priority")
     search_fields = ("ticket_sla__ticket__title",)
     list_select_related = ("ticket_sla__ticket",)
+
+
+@admin.register(SlaReminder)
+class SlaReminderAdmin(SlaHistoryAdmin):
+    list_display = (
+        "ticket_sla",
+        "kind",
+        "cycle",
+        "status",
+        "attempts",
+        "next_attempt_at",
+        "sent_at",
+    )
+    list_filter = ("status", "kind")
+    list_select_related = ("ticket_sla__ticket", "cycle")
+    actions = ("retry_failed", "mark_interrupted")
+
+    @admin.action(description="重新排队失败提醒（保留累计次数）", permissions=("view",))
+    def retry_failed(self, request, queryset):
+        from django.utils import timezone
+
+        rows = queryset.filter(status=SlaReminder.Status.FAILED)
+        for item in rows:
+            self.log_change(request, item, "人工重新排队失败提醒")
+        count = rows.update(
+            status=SlaReminder.Status.PENDING, next_attempt_at=timezone.now()
+        )
+        self.message_user(request, f"已重新排队{count}条失败提醒。")
+
+    @admin.action(description="发送中断：核对投递结果后标为失败", permissions=("view",))
+    def mark_interrupted(self, request, queryset):
+        rows = queryset.filter(status=SlaReminder.Status.SENDING)
+        for item in rows:
+            self.log_change(request, item, "人工确认发送中断，标记待核对失败")
+        count = rows.update(
+            status=SlaReminder.Status.FAILED,
+            next_attempt_at=None,
+            last_error="发送中断，结果未知；核对是否已投递后才可人工重试。",
+        )
+        self.message_user(request, f"已标记{count}条中断提醒；不会自动重试。")

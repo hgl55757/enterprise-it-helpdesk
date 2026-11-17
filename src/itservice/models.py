@@ -7,6 +7,7 @@ from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.db.models import Q
+from django.utils import timezone
 
 
 class ValidatedModel(models.Model):
@@ -335,3 +336,78 @@ class SlaCycle(models.Model):
 
     def __str__(self):
         return f"工单 #{self.ticket_sla.ticket_id} 第{self.number}轮"
+
+
+class SlaReminder(models.Model):
+    """持久提醒队列：首响每票一次，解决每轮一次；投递尝试单独留痕。"""
+
+    class Kind(models.TextChoices):
+        RESPONSE = "response", "首次响应超时"
+        RESOLUTION = "resolution", "本轮解决超时"
+
+    class Status(models.TextChoices):
+        PENDING = "pending", "待发送"
+        SENDING = "sending", "发送中（中断后需核对）"
+        SENT = "sent", "已交给邮件后端"
+        FAILED = "failed", "发送失败"
+        SKIPPED = "skipped", "已失效跳过"
+
+    ticket_sla = models.ForeignKey(
+        TicketSLA,
+        on_delete=models.CASCADE,
+        related_name="reminders",
+        verbose_name="工单SLA",
+    )
+    cycle = models.ForeignKey(
+        SlaCycle,
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="reminders",
+        verbose_name="解决轮次",
+    )
+    kind = models.CharField("提醒类型", max_length=16, choices=Kind.choices)
+    due_at = models.DateTimeField("原始截止")
+    created_at = models.DateTimeField("提醒生成时间", auto_now_add=True)
+    status = models.CharField(
+        "投递状态",
+        max_length=16,
+        choices=Status.choices,
+        default=Status.PENDING,
+        db_index=True,
+    )
+    attempts = models.PositiveIntegerField("累计尝试次数", default=0)
+    next_attempt_at = models.DateTimeField(
+        "下次尝试", default=timezone.now, null=True, blank=True, db_index=True
+    )
+    claimed_at = models.DateTimeField("本次领取时间", null=True, blank=True)
+    sent_at = models.DateTimeField("后端接受时间", null=True, blank=True)
+    recipients = models.JSONField("本次收件人快照", default=list, blank=True)
+    last_error = models.CharField("最近错误摘要", max_length=500, blank=True)
+
+    class Meta:
+        verbose_name = "SLA提醒"
+        verbose_name_plural = "SLA提醒"
+        ordering = ("created_at", "pk")
+        constraints: ClassVar[list] = [
+            models.UniqueConstraint(
+                fields=("ticket_sla", "kind"),
+                condition=Q(kind="response"),
+                name="itservice_sla_response_notice",
+            ),
+            models.UniqueConstraint(
+                fields=("cycle", "kind"),
+                condition=Q(kind="resolution"),
+                name="itservice_sla_cycle_notice",
+            ),
+            models.CheckConstraint(
+                condition=(
+                    Q(kind="response", cycle__isnull=True)
+                    | Q(kind="resolution", cycle__isnull=False)
+                ),
+                name="itservice_sla_notice_kind",
+            ),
+        ]
+
+    def __str__(self):
+        return f"工单 #{self.ticket_sla.ticket_id} · {self.get_kind_display()}"
