@@ -68,7 +68,7 @@ beat 每 60 秒调度扫描、每 30 秒调度派发，worker 执行。当前邮
 ## 验证与已完成证据
 
 ```powershell
-docker compose --env-file .env.compose -f devops/compose.yaml run --rm app python -m django test tests --settings=devops.test_settings --verbosity=1
+docker compose --env-file .env.compose -f devops/compose.yaml run --rm app python -m django test tests --settings=devops.postgres_test_settings --verbosity=1
 ```
 
 测试使用独立 `test_helpdesk`，不是业务库。新增真实 PostgreSQL 双线程领取测试，覆盖只能一个派发者领取同条提醒。原邮件 EML 夹具含固定编号，测试显式恢复相关序列前提，不改变生产编号规则。
