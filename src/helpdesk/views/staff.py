@@ -522,25 +522,51 @@ def get_attachments_for_ticket(ticket):
     )
 
 
+def _wants_ticket_json(request):
+    return "application/json" in request.headers.get("Accept", "")
+
+
+def _ticket_form_errors(form):
+    errors = []
+    for name, field_errors in form.errors.items():
+        label = form.fields[name].label if name in form.fields else None
+        errors.extend(
+            f"{label}：{message}" if label else str(message) for message in field_errors
+        )
+    return list(dict.fromkeys(errors))
+
+
+def _ticket_action_error(request, ticket_id, error, status=400):
+    if _wants_ticket_json(request):
+        return JsonResponse({"errors": error.messages}, status=status)
+    return view_ticket(
+        request, ticket_id, ticket_errors=error.messages, response_status=status
+    )
+
+
+def _ticket_action_success(request, ticket):
+    if _wants_ticket_json(request):
+        return JsonResponse({"redirect": str(ticket.get_absolute_url())})
+    return return_to_ticket(request.user, ticket)
+
+
 @helpdesk_staff_member_required
 @require_POST
 @csrf_protect
 def take_ticket(request, ticket_id):
-    try:
-        validate_ticket_owner(request.user)
-    except ValidationError as error:
-        return HttpResponseBadRequest("; ".join(error.messages))
+    # 先按权限查询，再决定是否展示工单错误页。
     with transaction.atomic():
         ticket = get_object_or_404(
             HelpdeskUser(request.user).accessible_tickets().select_for_update(),
             pk=ticket_id,
         )
-        if ticket.assigned_to_id == request.user.pk:
-            return return_to_ticket(request.user, ticket)
-        expected_owner = request.POST.get("expected_owner")
-        if expected_owner is None and ticket.assigned_to_id is None:
-            expected_owner = 0
         try:
+            validate_ticket_owner(request.user)
+            if ticket.assigned_to_id == request.user.pk:
+                return _ticket_action_success(request, ticket)
+            expected_owner = request.POST.get("expected_owner")
+            if expected_owner is None and ticket.assigned_to_id is None:
+                expected_owner = 0
             update_ticket(
                 request.user,
                 ticket,
@@ -552,10 +578,10 @@ def take_ticket(request, ticket_id):
                 expected_owner=expected_owner,
             )
         except WorkflowConflict as error:
-            return HttpResponse("; ".join(error.messages), status=409)
+            return _ticket_action_error(request, ticket_id, error, status=409)
         except ValidationError as error:
-            return HttpResponseBadRequest("; ".join(error.messages))
-    return return_to_ticket(request.user, ticket)
+            return _ticket_action_error(request, ticket_id, error)
+    return _ticket_action_success(request, ticket)
 
 
 @helpdesk_staff_member_required
@@ -585,7 +611,7 @@ def close_ticket(request, ticket_id):
 
 
 @helpdesk_staff_member_required
-def view_ticket(request, ticket_id):
+def view_ticket(request, ticket_id, *, ticket_errors=None, response_status=200):
     ticket = get_object_or_404(Ticket, id=ticket_id)
     try:
         ticket_perm_check(request, ticket)
@@ -600,7 +626,7 @@ def view_ticket(request, ticket_id):
         )
         return HttpResponseRedirect(reverse("helpdesk:list"))
 
-    if "subscribe" in request.GET:
+    if "subscribe" in request.GET and ticket_errors is None:
         # 允许用户在查看工单时，
         # 将自己添加为关注者。
         show_subscribe = return_ticketccstring_and_show_subscribe(request.user, ticket)[
@@ -633,7 +659,9 @@ def view_ticket(request, ticket_id):
     else:
         submitter_userprofile_url = None
 
-    checklist_form = CreateChecklistForm(request.POST or None)
+    # 接手失败的回显只读渲染，不能把同一POST当作创建检查清单。
+    checklist_data = (request.POST or None) if ticket_errors is None else None
+    checklist_form = CreateChecklistForm(checklist_data)
     if checklist_form.is_valid():
         checklist = checklist_form.save(commit=False)
         checklist.ticket = ticket
@@ -671,6 +699,13 @@ def view_ticket(request, ticket_id):
         "helpdesk/ticket.html",
         {
             "ticket": ticket,
+            "ticket_errors": ticket_errors or [],
+            "assignment_owner": request.POST.get(
+                "owner", str(ticket.assigned_to_id or 0)
+            ),
+            "assignment_handoff_reason": request.POST.get(
+                "handoff_reason", request.POST.get("reason", "")
+            ),
             "followups": get_followups_for_ticket(ticket),
             "sla_summary": sla_summary(ticket),
             "dependencies": dependencies,
@@ -691,6 +726,7 @@ def view_ticket(request, ticket_id):
             ),
             **extra_context_kwargs,
         },
+        status=response_status,
     )
 
 
@@ -1603,6 +1639,13 @@ class UpdateTicketView(
         context["customfields_form"] = EditTicketCustomFieldForm(
             self.request.POST or None, instance=ticket
         )
+        context["ticket_errors"] = _ticket_form_errors(form) if form is not None else []
+        context["assignment_owner"] = self.request.POST.get(
+            "owner", str(ticket.assigned_to_id or 0)
+        )
+        context["assignment_handoff_reason"] = self.request.POST.get(
+            "handoff_reason", ""
+        )
         context["followups"] = get_followups_for_ticket(ticket)
         context["ticket_attachments"] = get_attachments_for_ticket(ticket)
         return context
@@ -1626,6 +1669,11 @@ class UpdateTicketView(
             HelpdeskUser(self.request.user).accessible_tickets(), id=ticket_id
         )
 
+    def form_invalid(self, form):
+        if _wants_ticket_json(self.request):
+            return JsonResponse({"errors": _ticket_form_errors(form)}, status=400)
+        return super().form_invalid(form)
+
     def form_valid(self, form):
         ticket_id = self.kwargs["ticket_id"]
         try:
@@ -1645,7 +1693,7 @@ class UpdateTicketView(
         except ValidationError as error:
             form.add_error(None, error)
             return self.form_invalid(form)
-        return return_to_ticket(self.request.user, self.ticket)
+        return _ticket_action_success(self.request, self.ticket)
 
 
 @helpdesk_staff_member_required

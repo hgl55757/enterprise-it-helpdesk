@@ -1,0 +1,56 @@
+<script>
+(function () {
+  const form = document.getElementById('ticket-assignment-form');
+  const summary = document.getElementById('ticket-error-summary');
+  const list = document.getElementById('ticket-error-list');
+  if (!form || !summary || !list) return;
+  document.getElementById('ticket-error-close').addEventListener('click', () => { summary.hidden = true; });
+  function showErrors(errors) {
+    list.replaceChildren();
+    for (const message of errors) {
+      const item = document.createElement('li');
+      item.textContent = message;
+      list.appendChild(item);
+    }
+    summary.hidden = false;
+    summary.focus();
+    summary.scrollIntoView({behavior: 'smooth', block: 'center'});
+  }
+  let saving = false;
+  form.addEventListener('submit', async function (event) {
+    event.preventDefault();
+    if (saving) return;
+    const button = event.submitter;
+    const target = button?.dataset.assignmentSelf === 'true' ? form.dataset.currentUserId : form.elements.owner.value;
+    const previous = form.elements.expected_owner.value;
+    if (previous !== '0' && previous !== form.dataset.currentUserId && target === form.dataset.currentUserId && !form.elements.handoff_reason?.value.trim()) {
+      showErrors(['接手他人负责的工单前，请填写交接原因。']);
+      form.elements.handoff_reason?.focus();
+      return;
+    }
+    const data = new FormData(form);
+    const url = button?.getAttribute('formaction') || form.action;
+    saving = true;
+    const buttons = form.querySelectorAll('button[type="submit"]');
+    buttons.forEach(item => { item.disabled = true; });
+    try {
+      const response = await fetch(url, {method: 'POST', body: data, credentials: 'same-origin', headers: {'Accept': 'application/json'}});
+      if (!response.headers.get('content-type')?.includes('application/json')) {
+        showErrors(['登录可能已失效或请求被拒绝，请刷新页面后重试。']);
+        return;
+      }
+      const result = await response.json();
+      if (!response.ok) {
+        showErrors(result.errors?.length ? result.errors : ['保存失败，请刷新页面后重试。']);
+        return;
+      }
+      if (result.redirect) location.assign(result.redirect);
+    } catch (error) {
+      showErrors(['网络异常，未确认保存结果。请刷新核对当前处理人后再操作。']);
+    } finally {
+      saving = false;
+      buttons.forEach(item => { item.disabled = false; });
+    }
+  });
+})();
+</script>

@@ -1,0 +1,6 @@
+{% load i18n %}
+<div id="ticket-error-summary" class="alert alert-danger position-relative" role="alert" tabindex="-1" {% if not ticket_errors %}hidden{% endif %}>
+  <strong>{% translate "There are errors in the form" %}：</strong>
+  <ul id="ticket-error-list" class="mb-0 mt-1">{% for error in ticket_errors %}<li>{{ error }}</li>{% endfor %}</ul>
+  <button type="button" class="btn-close position-absolute top-0 end-0 m-3" id="ticket-error-close" aria-label="关闭提示"></button>
+</div>

@@ -212,7 +212,6 @@
   {% endif %}
   {# 附件。 #}
   {% if helpdesk_settings.HELPDESK_ENABLE_ATTACHMENTS %}
-    {% if form.errors.attachment %}<small class="error">{{ form.errors.attachment }}</small>{% endif %}
     <div class="collapse mb-3" id="collapseAttachments">
       <div class="row">
         <div class="col-12 col-md-8 col-lg-5">

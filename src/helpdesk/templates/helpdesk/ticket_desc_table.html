@@ -86,7 +86,7 @@
       </div>
       <div class="col">
         <small class="text-uppercase text-body-secondary">{% translate "Assigned to" %}</small>
-        <form method="post" action="{% url 'helpdesk:update' ticket.id %}">
+        <form method="post" action="{% url 'helpdesk:update' ticket.id %}" id="ticket-assignment-form" data-current-user-id="{{ request.user.pk }}">
           {% csrf_token %}
           <input type="hidden" name="ticket_id" value="{{ ticket.id }}" />
           <input type="hidden" name="expected_owner" value="{{ ticket.assigned_to_id|default_if_none:0 }}" />
@@ -99,14 +99,13 @@
             <div class="input-group input-group-sm">
               <select name="owner" class="form-select">
                 <option value="0"
-                        {% if not ticket.assigned_to %}
-                          disabled selected{% endif %}>{% translate "Unassigned" %}</option>
+                        {% if assignment_owner == "0" %}selected{% endif %}>{% translate "Unassigned" %}</option>
                 {% if ticket.assigned_to and not ticket.assigned_to.is_staff or ticket.assigned_to and not ticket.assigned_to.is_active %}
                   <option disabled selected>{{ ticket.assigned_to.get_username }} — {% translate "Reassignment required" %}</option>
                 {% endif %}
                 {% for user in assignable_users %}
                   <option value="{{ user.id }}"
-                          {% if ticket.assigned_to and ticket.assigned_to.id == user.id %}selected{% endif %}>
+                          {% if user.id|stringformat:"s" == assignment_owner %}selected{% endif %}>
                     {{ user.get_username }}
                   </option>
                 {% endfor %}
@@ -118,7 +117,7 @@
                 <i class="fas fa-user-check"></i>
               </button>
               <button type="submit" class="btn bg-body-tertiary border"
-                      formaction="{% url 'helpdesk:take' ticket.id %}"
+                      formaction="{% url 'helpdesk:take' ticket.id %}" data-assignment-self="true"
                       data-bs-toggle="tooltip"
                       title="{% translate 'Handle this ticket myself' %}（{{ request.user.get_username }}）">
                 <i class="fa-regular fa-hand-paper"></i>
@@ -127,7 +126,7 @@
           </div>
           {% if ticket.assigned_to_id and ticket.assigned_to_id != request.user.pk %}
             <label class="form-label small mt-2" for="quick-handoff-reason">接手原因（分派给自己时必填）</label>
-            <input class="form-control form-control-sm" id="quick-handoff-reason" name="handoff_reason" placeholder="例如：代班或协助处理" />
+            <input class="form-control form-control-sm" id="quick-handoff-reason" name="handoff_reason" value="{{ assignment_handoff_reason }}" placeholder="例如：代班或协助处理" />
           {% endif %}
         </form>
       </div>
