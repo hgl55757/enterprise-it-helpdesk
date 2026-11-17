@@ -75,3 +75,5 @@ demodesk/db.sqlite3
 demodesk/media/
 dockerized/docker.env
 .pdm-build/
+
+devops/migration-data/

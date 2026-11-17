@@ -101,12 +101,12 @@ def _claim(pk, at):
     if ticket_id is None:
         return None
     ticket = (
-        Ticket.objects.select_for_update()
+        Ticket.objects.select_for_update(of=("self",))
         .select_related("assigned_to")
         .get(pk=ticket_id)
     )
     reminder = (
-        SlaReminder.objects.select_for_update()
+        SlaReminder.objects.select_for_update(of=("self",))
         .select_related("ticket_sla", "cycle")
         .get(pk=pk)
     )

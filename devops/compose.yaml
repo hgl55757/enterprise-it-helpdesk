@@ -1,0 +1,62 @@
+name: enterprise-it-helpdesk
+x-runtime: &runtime
+  image: enterprise-it-helpdesk-dev:local
+  build:
+    context: ..
+    dockerfile: devops/Dockerfile
+  env_file: ../.env.compose
+  environment:
+    DJANGO_SETTINGS_MODULE: demodesk.config.runtime_settings
+    POSTGRES_HOST: postgres
+    POSTGRES_PORT: "5432"
+    CELERY_BROKER_URL: redis://redis:6379/0
+    CELERY_RESULT_BACKEND: redis://redis:6379/1
+  volumes:
+    - ../:/app:ro
+    - media_data:/data/media
+  depends_on:
+    postgres:
+      condition: service_healthy
+    redis:
+      condition: service_healthy
+services:
+  postgres:
+    image: postgres:17-alpine
+    env_file: ../.env.compose
+    ports: ["127.0.0.1:15432:5432"]
+    volumes: ["postgres_data:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+  redis:
+    image: redis:7.4-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    ports: ["127.0.0.1:16379:6379"]
+    volumes: ["redis_data:/data"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+  app:
+    <<: *runtime
+    profiles: ["runtime"]
+    ports: ["127.0.0.1:8001:8000"]
+  worker:
+    <<: *runtime
+    profiles: ["runtime"]
+    command: ["celery", "-A", "demodesk.config.celery:app", "worker", "--loglevel=INFO", "--concurrency=1"]
+  beat:
+    <<: *runtime
+    profiles: ["automation"]
+    command: ["celery", "-A", "demodesk.config.celery:app", "beat", "--loglevel=INFO", "--schedule=/data/beat/schedule"]
+    volumes:
+      - ../:/app:ro
+      - beat_data:/data/beat
+volumes:
+  postgres_data:
+  redis_data:
+  media_data:
+  beat_data:

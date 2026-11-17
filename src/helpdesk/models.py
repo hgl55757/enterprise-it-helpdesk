@@ -1841,7 +1841,7 @@ def create_usersettings(sender, instance, created, **kwargs):
 
     如果用户缺少对应设置记录，访问时会出现 UserSettings.DoesNotExist 异常。
     """
-    if created:
+    if created and not kwargs.get("raw", False):
         UserSettings.objects.create(user=instance)
 
 

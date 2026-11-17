@@ -1044,6 +1044,7 @@ class EmailInteractionsTestCase(TestCase):
             answer="A KB Item",
         )
         self.kbitem1.save()
+        attr_list["f1_attr_value"] = str(self.kbitem1.pk)
         cat_url = (
             reverse("helpdesk:submit")
             + "?"

@@ -219,3 +219,11 @@ included packages.
 
 .. _note: https://docs.djangoproject.com/en/dev/ref/databases/#substring-matching-and-case-sensitivity
 
+
+
+Enterprise development runtime
+------------------------------
+
+Docker/PostgreSQL/Redis/Celery setup and migration rehearsal instructions are
+in ``devops/README.md``. This optional development runtime uses a separate
+configuration; default SQLite startup remains available.

@@ -72,7 +72,7 @@ class TicketChecklistTestCase(TestCase):
     def test_edit_checklist(self):
         checklist = self.ticket.checklists.create(name="Test checklist")
         first_task = checklist.tasks.create(description="First task", position=1)
-        checklist.tasks.create(description="To delete task", position=2)
+        second_task = checklist.tasks.create(description="To delete task", position=2)
 
         url = reverse(
             "helpdesk:edit_ticket_checklist",
@@ -96,10 +96,10 @@ class TicketChecklistTestCase(TestCase):
                 "name": "New name",
                 "tasks-TOTAL_FORMS": 3,
                 "tasks-INITIAL_FORMS": 2,
-                "tasks-0-id": "1",
+                "tasks-0-id": str(first_task.pk),
                 "tasks-0-description": "First task edited",
                 "tasks-0-position": "2",
-                "tasks-1-id": "2",
+                "tasks-1-id": str(second_task.pk),
                 "tasks-1-description": "To delete task",
                 "tasks-1-DELETE": "on",
                 "tasks-1-position": "2",

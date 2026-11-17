@@ -298,6 +298,8 @@ class TicketTest(APITestCase):
             },
         )
         self.assertEqual(response.status_code, HTTP_201_CREATED)
+        created_ticket = Ticket.objects.get()
+        created_followup = created_ticket.followup_set.get()
         # 核对响应中返回的各字段数据。
         self.maxDiff = None
         # 生成的日期字符串有时带 Z 后缀，原因尚待确认，此处兼容处理。
@@ -307,8 +309,8 @@ class TicketTest(APITestCase):
         self.assertDictEqual(
             response.data,
             {
-                "id": 1,
-                "queue": 1,
+                "id": created_ticket.pk,
+                "queue": self.queue.pk,
                 "title": "Test title",
                 "description": "Test description\nMulti lines",
                 "resolution": None,
@@ -324,9 +326,9 @@ class TicketTest(APITestCase):
                 "requester_department": None,
                 "followup_set": [
                     {
-                        "id": 1,
-                        "ticket": 1,
-                        "user": 1,
+                        "id": created_followup.pk,
+                        "ticket": created_ticket.pk,
+                        "user": staff_user.pk,
                         "title": "Ticket Opened",
                         "comment": "Test description\nMulti lines",
                         "public": True,
@@ -384,7 +386,7 @@ class TicketTest(APITestCase):
         attachment = created_ticket.followup_set.get().followupattachment_set.get()
         self.assertEqual(
             attachment.file.name,
-            f"helpdesk/attachments/test-queue-1-{created_ticket.secret_key}/1/file.jpg",
+            f"helpdesk/attachments/test-queue-{created_ticket.pk}-{created_ticket.secret_key}/{created_ticket.pk}/file.jpg",
         )
 
     def test_create_follow_up_with_attachments(self):

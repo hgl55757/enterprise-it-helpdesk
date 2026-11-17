@@ -15,6 +15,8 @@ from django.contrib.auth.models import User
 from django.core import mail
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.management import call_command
+from django.core.management.color import no_style
+from django.db import connection
 from django.shortcuts import get_object_or_404
 from django.test import TestCase, override_settings
 from mock.mock import patch
@@ -45,7 +47,21 @@ unused_port = "49151"
 fake_time = time.time()
 
 
-class GetEmailCommonTests(TestCase):
+class MailFixtureTestCase(TestCase):
+    # 本组EML夹具正文含固定工单/抄送编号，显式恢复其空表起始编号前提。
+    # PostgreSQL序列不随TestCase回滚；不得把这种夹具前提混入业务逻辑。
+    @classmethod
+    def _pre_setup(cls):
+        super()._pre_setup()
+        if connection.vendor == "postgresql":
+            with connection.cursor() as cursor:
+                for sql in connection.ops.sequence_reset_sql(
+                    no_style(), [Ticket, FollowUp, TicketCC, FollowUpAttachment]
+                ):
+                    cursor.execute(sql)
+
+
+class GetEmailCommonTests(MailFixtureTestCase):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
@@ -621,7 +637,7 @@ class GetEmailCommonTests(TestCase):
             self.assertEqual(args[2]["queue"], self.queue_public)
 
 
-class EmailTaskTests(TestCase):
+class EmailTaskTests(MailFixtureTestCase):
     def setUp(self):
         self.num_queues = 5
         self.exception_queues = [2, 4]
@@ -1464,7 +1480,7 @@ a9eiiQ+3V1v+7wWHXCzq
             # self.assertEqual(attach1.mime_type, 'text/plain')
 
 
-class GetEmailCCHandling(TestCase):
+class GetEmailCCHandling(MailFixtureTestCase):
     """
     检查邮件抄送处理，需要独立测试环境。
     """
@@ -1640,7 +1656,7 @@ for method, socks in case_matrix:
 
     cl = type(
         test_name,
-        (GetEmailParametricTemplate, TestCase),
+        (GetEmailParametricTemplate, MailFixtureTestCase),
         {"method": method, "socks": socks},
     )
     setattr(thismodule, test_name, cl)

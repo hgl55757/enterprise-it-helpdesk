@@ -1,1 +1,26 @@
+.git
+.venv
+.idea
+node_modules
+.yarn
+.env*
+**/__pycache__
+*.sqlite3*
+*.db
+*.log
+demodesk/media
+demodesk/static
+
+devops/migration-data
+
+**/*.sqlite3*
+**/*.db
+**/.env*
+demodesk/db.sqlite3*
+
+# Existing database folder and machine-specific configuration
 db/
+dockerized/docker.env
+.vscode/
+.ruff_cache/
+.pytest_cache/

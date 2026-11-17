@@ -71,12 +71,12 @@ class QueryTests(TestCase):
             {
                 "data": [
                     {
-                        "ticket": "1 [test_queue-1]",
-                        "id": 1,
+                        "ticket": f"{self.ticket1.pk} [test_queue-{self.ticket1.pk}]",
+                        "id": self.ticket1.pk,
                         "priority": 3,
                         "priority_badge_class": "success",
                         "title": "unassigned to kbitem",
-                        "queue": {"title": "Test queue", "id": 1},
+                        "queue": {"title": "Test queue", "id": self.queue.pk},
                         "status": "Open",
                         "status_badge_class": "danger",
                         "created": self.ticket1.created.isoformat().replace(
@@ -91,12 +91,12 @@ class QueryTests(TestCase):
                         "kbitem": "",
                     },
                     {
-                        "ticket": "2 [test_queue-2]",
-                        "id": 2,
+                        "ticket": f"{self.ticket2.pk} [test_queue-{self.ticket2.pk}]",
+                        "id": self.ticket2.pk,
                         "priority": 3,
                         "priority_badge_class": "success",
                         "title": "assigned to kbitem",
-                        "queue": {"title": "Test queue", "id": 1},
+                        "queue": {"title": "Test queue", "id": self.queue.pk},
                         "status": "Open",
                         "status_badge_class": "danger",
                         "created": self.ticket2.created.isoformat().replace(
@@ -129,12 +129,12 @@ class QueryTests(TestCase):
             {
                 "data": [
                     {
-                        "ticket": "2 [test_queue-2]",
-                        "id": 2,
+                        "ticket": f"{self.ticket2.pk} [test_queue-{self.ticket2.pk}]",
+                        "id": self.ticket2.pk,
                         "priority": 3,
                         "priority_badge_class": "success",
                         "title": "assigned to kbitem",
-                        "queue": {"title": "Test queue", "id": 1},
+                        "queue": {"title": "Test queue", "id": self.queue.pk},
                         "status": "Open",
                         "status_badge_class": "danger",
                         "created": resp_json["data"][0]["created"],
@@ -165,12 +165,12 @@ class QueryTests(TestCase):
             {
                 "data": [
                     {
-                        "ticket": "1 [test_queue-1]",
-                        "id": 1,
+                        "ticket": f"{self.ticket1.pk} [test_queue-{self.ticket1.pk}]",
+                        "id": self.ticket1.pk,
                         "priority": 3,
                         "priority_badge_class": "success",
                         "title": "unassigned to kbitem",
-                        "queue": {"title": "Test queue", "id": 1},
+                        "queue": {"title": "Test queue", "id": self.queue.pk},
                         "status": "Open",
                         "status_badge_class": "danger",
                         "created": resp_json["data"][0]["created"],
@@ -262,7 +262,10 @@ class QueryTests(TestCase):
             ticket=self.ticket2,
             date=timezone.now() - timezone.timedelta(days=1),
         )
-        for sortreverse, expected_order in [(False, [1, 2]), (True, [2, 1])]:
+        for sortreverse, expected_order in [
+            (False, [self.ticket1.pk, self.ticket2.pk]),
+            (True, [self.ticket2.pk, self.ticket1.pk]),
+        ]:
             with self.subTest(sortreverse=sortreverse):
                 query = query_to_base64(
                     {"sorting": "last_followup", "sortreverse": sortreverse}

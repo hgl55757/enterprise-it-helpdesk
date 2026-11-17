@@ -69,7 +69,8 @@ writes in the same database transaction.
 
 Bulk queryset updates and raw SQL bypass model signals; use normal business
 entry points. Application read-only fields are not an immutable audit ledger.
-PostgreSQL concurrency and production deployment still require verification.
+PostgreSQL reminder claiming now has a real concurrent regression; broader
+production concurrency and deployment still require verification.
 
 Validation
 ----------
@@ -113,5 +114,31 @@ redelivered. Database uniqueness does not promise exactly-once SMTP delivery.
 
 Migration itservice.0003_sla_reminders adds the outbox without generating live
 messages. Twelve new regressions bring the suite to 771 tests (769 pass,
-2 skip). Celery/Redis scheduling is not integrated yet; repeat execution is
-currently manual. Docker Desktop environment preparation is the next step.
+2 skip). This is the historical synchronous foundation count. Celery/Redis scheduling
+is now integrated through explicit runtime settings; see the Docker section below.
+
+
+Docker runtime and migration rehearsal
+--------------------------------------
+
+See devops/README.md for reproducible startup and migration instructions.
+Compose runs PostgreSQL, Redis, web and worker; beat is an opt-in profile.
+Default SQLite settings remain unchanged. Runtime mail is console-only and
+ITSERVICE_SLA_AUTOMATION_ENABLED defaults to false until final data cutover.
+
+A separate proof database and queue verified real worker delivery, reminder
+deduplication, failed-recipient retry and periodic beat scheduling. Rehearsal
+validated 32 model digests and 3 media files. This is a development environment,
+not a production deployment or proof of real inbox delivery. Final cutover
+requires pausing old SQLite writes and taking a fresh consistent backup.
+
+PostgreSQL select_for_update explicitly locks the target table only, avoiding
+nullable joined-row locking. A two-thread PostgreSQL test verifies one claimant.
+Raw fixture imports do not generate duplicate default UserSettings.
+
+On 2026-11-17 the user approved pausing old SQLite writes. A fresh consistent
+backup was restored into a new PostgreSQL database, with the same 32-model
+and media verification. The local primary entry is now port 8001; worker and
+one beat are enabled. SQLite is retained as history, not a second writable
+primary. A first pg_dump archive is readable; full restore rehearsal remains
+part of the deployment stage. Mail is still console-only.
